@@ -1,0 +1,6 @@
+{
+  "name": "SlimMusic",
+  "description": "SlimMusic streaming and local playback app with dynamic album-art tinting, crossfade, synced lyrics, and cloud sync.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

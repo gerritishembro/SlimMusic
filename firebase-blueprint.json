@@ -1,0 +1,86 @@
+{
+  "entities": {
+    "LikedSong": {
+      "title": "LikedSong",
+      "description": "A song liked by the authenticated user and synced across devices.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "description": "Track title (1..200 chars)" },
+        "artist": { "type": "string", "description": "Artist name (1..200 chars)" },
+        "album": { "type": "string", "description": "Optional album name (<= 200 chars)" },
+        "durationMs": { "type": "integer", "description": "Track duration in milliseconds (>= 0)" },
+        "artworkUrl": { "type": "string", "description": "Optional artwork URL (<= 1000 chars)" },
+        "sourceType": { "type": "string", "enum": ["STREAM", "LOCAL"], "description": "Track origin" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["title", "artist", "durationMs", "sourceType", "createdAt", "updatedAt"]
+    },
+    "CloudPlaylist": {
+      "title": "CloudPlaylist",
+      "description": "A user-created playlist synced in Firestore.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Playlist name (1..120 chars)" },
+        "description": { "type": "string", "description": "Optional description (<= 500 chars)" },
+        "artworkUrl": { "type": "string", "description": "Optional cover artwork URL (<= 1000 chars)" },
+        "trackCount": { "type": "integer", "description": "Track count (>= 0)" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["name", "trackCount", "createdAt", "updatedAt"]
+    },
+    "CloudPlaylistTrack": {
+      "title": "CloudPlaylistTrack",
+      "description": "A track entry inside a user playlist subcollection.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "description": "Track title (1..200 chars)" },
+        "artist": { "type": "string", "description": "Artist name (1..200 chars)" },
+        "album": { "type": "string", "description": "Optional album name (<= 200 chars)" },
+        "durationMs": { "type": "integer", "description": "Track duration in milliseconds (>= 0)" },
+        "artworkUrl": { "type": "string", "description": "Optional artwork URL (<= 1000 chars)" },
+        "sourceType": { "type": "string", "enum": ["STREAM", "LOCAL"], "description": "Track origin" },
+        "position": { "type": "integer", "description": "Zero-based order inside playlist (>= 0)" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["title", "artist", "durationMs", "sourceType", "position", "createdAt", "updatedAt"]
+    },
+    "HistoryEntry": {
+      "title": "HistoryEntry",
+      "description": "Playback history entry for a track played by the user.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "description": "Track title (1..200 chars)" },
+        "artist": { "type": "string", "description": "Artist name (1..200 chars)" },
+        "album": { "type": "string", "description": "Optional album name (<= 200 chars)" },
+        "durationMs": { "type": "integer", "description": "Track duration in milliseconds (>= 0)" },
+        "artworkUrl": { "type": "string", "description": "Optional artwork URL (<= 1000 chars)" },
+        "sourceType": { "type": "string", "enum": ["STREAM", "LOCAL"], "description": "Track origin" },
+        "playCount": { "type": "integer", "description": "Play count (>= 1)" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["title", "artist", "durationMs", "sourceType", "playCount", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/likedSongs/{songId}": {
+      "schema": { "$ref": "#/entities/LikedSong" },
+      "description": "User's synced liked songs"
+    },
+    "/users/{userId}/playlists/{playlistId}": {
+      "schema": { "$ref": "#/entities/CloudPlaylist" },
+      "description": "User's synced playlists"
+    },
+    "/users/{userId}/playlists/{playlistId}/tracks/{songId}": {
+      "schema": { "$ref": "#/entities/CloudPlaylistTrack" },
+      "description": "Ordered tracks belonging to a user playlist"
+    },
+    "/users/{userId}/history/{songId}": {
+      "schema": { "$ref": "#/entities/HistoryEntry" },
+      "description": "User's synced playback history"
+    }
+  }
+}

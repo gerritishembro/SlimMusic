@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">SlimMusic</string>
+    <string name="download_channel_name">Offline Downloads</string>
+    <string name="download_channel_description">Background audio downloads for offline playback</string>
+</resources>

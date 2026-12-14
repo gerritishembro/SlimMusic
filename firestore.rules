@@ -1,0 +1,148 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidSourceType(value) {
+      return value is string && (value == 'STREAM' || value == 'LOCAL');
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidTrackMetadata(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+             data.artist is string && data.artist.size() >= 1 && data.artist.size() <= 200 &&
+             (!('album' in data) || (data.album is string && data.album.size() <= 200)) &&
+             data.durationMs is int && data.durationMs >= 0 && data.durationMs <= 86400000 &&
+             (!('artworkUrl' in data) || (data.artworkUrl is string && data.artworkUrl.size() <= 1000)) &&
+             isValidSourceType(data.sourceType);
+    }
+
+    function isValidLikedSong(data) {
+      return isValidTrackMetadata(data) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPlaylist(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+             (!('description' in data) || (data.description is string && data.description.size() <= 500)) &&
+             (!('artworkUrl' in data) || (data.artworkUrl is string && data.artworkUrl.size() <= 1000)) &&
+             data.trackCount is int && data.trackCount >= 0 && data.trackCount <= 5000 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPlaylistTrack(data) {
+      return isValidTrackMetadata(data) &&
+             data.position is int && data.position >= 0 && data.position <= 5000 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidHistoryEntry(data) {
+      return isValidTrackMetadata(data) &&
+             data.playCount is int && data.playCount >= 1 && data.playCount <= 1000000 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    match /users/{userId} {
+      allow read, write: if false;
+
+      match /likedSongs/{songId} {
+        allow get: if isOwner(userId) && isValidId(songId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(songId) &&
+                         incoming().keys().hasAll(['title', 'artist', 'durationMs', 'sourceType', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['title', 'artist', 'album', 'durationMs', 'artworkUrl', 'sourceType', 'createdAt', 'updatedAt']) &&
+                         isValidLikedSong(incoming());
+        allow update: if isOwner(userId) &&
+                         isValidId(songId) &&
+                         isValidLikedSong(incoming()) &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'artist', 'album', 'durationMs', 'artworkUrl', 'sourceType', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(songId);
+      }
+
+      match /playlists/{playlistId} {
+        allow get: if isOwner(userId) && isValidId(playlistId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(playlistId) &&
+                         incoming().keys().hasAll(['name', 'trackCount', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['name', 'description', 'artworkUrl', 'trackCount', 'createdAt', 'updatedAt']) &&
+                         isValidPlaylist(incoming());
+        allow update: if isOwner(userId) &&
+                         isValidId(playlistId) &&
+                         isValidPlaylist(incoming()) &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'artworkUrl', 'trackCount', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(playlistId);
+
+        match /tracks/{songId} {
+          allow get: if isOwner(userId) && isValidId(playlistId) && isValidId(songId);
+          allow list: if isOwner(userId) && isValidId(playlistId);
+          allow create: if isOwner(userId) &&
+                           isValidId(playlistId) &&
+                           isValidId(songId) &&
+                           exists(/databases/$(database)/documents/users/$(userId)/playlists/$(playlistId)) &&
+                           incoming().keys().hasAll(['title', 'artist', 'durationMs', 'sourceType', 'position', 'createdAt', 'updatedAt']) &&
+                           incoming().keys().hasOnly(['title', 'artist', 'album', 'durationMs', 'artworkUrl', 'sourceType', 'position', 'createdAt', 'updatedAt']) &&
+                           isValidPlaylistTrack(incoming());
+          allow update: if isOwner(userId) &&
+                           isValidId(playlistId) &&
+                           isValidId(songId) &&
+                           isValidPlaylistTrack(incoming()) &&
+                           incoming().createdAt == existing().createdAt &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['title', 'artist', 'album', 'durationMs', 'artworkUrl', 'sourceType', 'position', 'updatedAt']);
+          allow delete: if isOwner(userId) && isValidId(playlistId) && isValidId(songId);
+        }
+      }
+
+      match /history/{songId} {
+        allow get: if isOwner(userId) && isValidId(songId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(songId) &&
+                         incoming().keys().hasAll(['title', 'artist', 'durationMs', 'sourceType', 'playCount', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['title', 'artist', 'album', 'durationMs', 'artworkUrl', 'sourceType', 'playCount', 'createdAt', 'updatedAt']) &&
+                         isValidHistoryEntry(incoming());
+        allow update: if isOwner(userId) &&
+                         isValidId(songId) &&
+                         isValidHistoryEntry(incoming()) &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'artist', 'album', 'durationMs', 'artworkUrl', 'sourceType', 'playCount', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(songId);
+      }
+    }
+  }
+}
