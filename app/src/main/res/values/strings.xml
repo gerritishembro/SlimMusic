@@ -2,4 +2,5 @@
     <string name="app_name">SlimMusic</string>
     <string name="download_channel_name">Offline Downloads</string>
     <string name="download_channel_description">Background audio downloads for offline playback</string>
+    <string name="default_web_client_id" translatable="false">717076868312-rffl53uk17j9lnhoel3o1877kdvpag3b.apps.googleusercontent.com</string>
 </resources>

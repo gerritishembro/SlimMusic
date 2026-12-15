@@ -29,6 +29,8 @@ tailrec fun Context?.findActivity(): Activity? = when (this) {
     else -> null
 }
 
+private const val CONFIGURED_WEB_CLIENT_ID = "717076868312-rffl53uk17j9lnhoel3o1877kdvpag3b.apps.googleusercontent.com"
+
 fun onGoogleSignInClicked(
     context: Context,
     credentialManager: CredentialManager,
@@ -46,9 +48,10 @@ fun onGoogleSignInClicked(
         if (resId != 0) context.getString(resId).trim() else ""
     } catch (_: Exception) {
         ""
-    }
+    }.ifBlank { CONFIGURED_WEB_CLIENT_ID }
+
     if (clientId.isEmpty()) {
-        onAuthError("Google Sign-In configuration missing: default_web_client_id not found")
+        onAuthError("Google Sign-In configuration missing: web client ID not found")
         return
     }
 
@@ -61,9 +64,17 @@ fun onGoogleSignInClicked(
         try {
             val cred = credentialManager.getCredential(activity, request).credential
             if (cred is CustomCredential && cred.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
-                val auth = runCatching { Firebase.auth }.getOrNull()
+                var auth = runCatching { Firebase.auth }.getOrNull()
                 if (auth == null) {
-                    onAuthError("Firebase is not configured in this build.")
+                    runCatching {
+                        if (com.google.firebase.FirebaseApp.getApps(context.applicationContext).isEmpty()) {
+                            com.google.firebase.FirebaseApp.initializeApp(context.applicationContext)
+                        }
+                    }
+                    auth = runCatching { Firebase.auth }.getOrNull()
+                }
+                if (auth == null) {
+                    onAuthError("Firebase could not be initialized for Google Sign-In.")
                     return@launch
                 }
                 val token = GoogleIdTokenCredential.createFrom(cred.data).idToken

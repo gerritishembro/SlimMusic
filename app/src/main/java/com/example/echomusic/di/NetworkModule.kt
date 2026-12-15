@@ -31,14 +31,18 @@ class FirebaseClients @Inject constructor(
     @ApplicationContext private val context: Context
 ) {
     val isConfigured: Boolean
-        get() = runCatching { FirebaseApp.getApps(context).isNotEmpty() }.getOrDefault(false)
+        get() = runCatching {
+            if (FirebaseApp.getApps(context).isEmpty()) {
+                FirebaseApp.initializeApp(context)
+            }
+            FirebaseApp.getApps(context).isNotEmpty()
+        }.getOrDefault(false)
 
-    val auth: FirebaseAuth? by lazy {
-        if (isConfigured) runCatching { Firebase.auth }.getOrNull() else null
-    }
+    val auth: FirebaseAuth?
+        get() = if (isConfigured) runCatching { Firebase.auth }.getOrNull() else null
 
-    val firestore: FirebaseFirestore? by lazy {
-        if (isConfigured) {
+    val firestore: FirebaseFirestore?
+        get() = if (isConfigured) {
             runCatching {
                 val databaseId = context.getString(R.string.firestore_database_id)
                 FirebaseFirestore.getInstance(databaseId)
@@ -46,7 +50,6 @@ class FirebaseClients @Inject constructor(
         } else {
             null
         }
-    }
 }
 
 @Module
