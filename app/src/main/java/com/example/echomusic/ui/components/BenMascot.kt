@@ -522,12 +522,14 @@ fun BenMascotCanvas(
         }
 
         // 2. Square mascot body reacting to bass shake, walking, tap lean, gloss & mood
-        val bodyCenterPivot = Offset(w * 0.5f + leanX + bassShakeX, h * 0.62f + bobOffsetPx + leanY + bassShakeY)
+        // Keep the body itself vertically centered in the canvas; the antenna on top is extra
+        // decoration, so offsetting the body for it made Ben look lower than the surrounding bar.
+        val bodyCenterPivot = Offset(w * 0.5f + leanX + bassShakeX, h * 0.5f + bobOffsetPx + leanY + bassShakeY)
         rotate(degrees = tiltDeg, pivot = bodyCenterPivot) {
             val bodyW = w * 0.68f * (1f + squash) * bassPunch
             val bodyH = h * 0.62f * (1f - squash) * bassPunch
             val bodyLeft = (w - bodyW) * 0.5f + leanX + bassShakeX
-            val bodyTop = h * 0.27f + bobOffsetPx + leanY + bassShakeY + (h * 0.62f - bodyH)
+            val bodyTop = h * 0.19f + bobOffsetPx + leanY + bassShakeY + (h * 0.62f - bodyH)
 
             // Top bouncing antenna stem + glowing bulb
             val antBaseX = bodyLeft + bodyW * 0.5f

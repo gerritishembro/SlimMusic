@@ -85,6 +85,7 @@ import com.example.echomusic.ui.components.SlimLineProgressBar
 import com.example.echomusic.ui.components.SongListItem
 import com.example.echomusic.ui.components.TransparentIconButton
 import com.example.echomusic.ui.components.rememberAppHaptics
+import com.example.echomusic.ui.components.rememberLazyLoadedCount
 import com.example.echomusic.ui.components.rememberScrollTickHaptics
 import com.example.echomusic.ui.components.tactileClickable
 import com.example.echomusic.ui.theme.HairlineBorder
@@ -118,6 +119,14 @@ fun PlaylistDetailScreen(
 
     val playlist by viewModel.playlist.collectAsStateWithLifecycle()
     val songs by viewModel.songs.collectAsStateWithLifecycle()
+    val loadedSongCount = rememberLazyLoadedCount(
+        totalCount = songs.size,
+        listState = listState,
+        headerItemCount = 1,
+        initialCount = 40,
+        step = 40
+    )
+    val visibleSongs = remember(songs, loadedSongCount) { songs.take(loadedSongCount) }
     val batchSummary by viewModel.batchDownloadSummary.collectAsStateWithLifecycle()
     val downloadTrackStates by viewModel.downloadTrackStates.collectAsStateWithLifecycle()
 
@@ -456,7 +465,7 @@ fun PlaylistDetailScreen(
                     }
                 }
 
-                items(songs, key = { it.id }) { song ->
+                items(visibleSongs, key = { it.id }) { song ->
                     SongListItem(
                         song = song,
                         isCurrent = song.id == currentSongId,
@@ -472,6 +481,22 @@ fun PlaylistDetailScreen(
                         onRemoveFromPlaylist = { viewModel.removeSong(song.id) },
                         modifier = Modifier.padding(horizontal = 4.dp)
                     )
+                }
+                if (loadedSongCount < songs.size) {
+                    item(key = "playlist_loading_more") {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 12.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CircularProgressIndicator(
+                                color = MaterialTheme.colorScheme.primary,
+                                strokeWidth = 2.dp,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -876,6 +901,14 @@ fun RemoteCollectionScreen(
                     val songs = state.data
                     val listState = rememberLazyListState()
                     rememberScrollTickHaptics(listState)
+                    val loadedCount = rememberLazyLoadedCount(
+                        totalCount = songs.size,
+                        listState = listState,
+                        headerItemCount = 1,
+                        initialCount = 40,
+                        step = 40
+                    )
+                    val visibleLoadedSongs = remember(songs, loadedCount) { songs.take(loadedCount) }
 
                     LazyColumn(
                         state = listState,
@@ -935,7 +968,7 @@ fun RemoteCollectionScreen(
                             }
                         }
 
-                        items(songs, key = { it.id }) { song ->
+                        items(visibleLoadedSongs, key = { it.id }) { song ->
                             SongListItem(
                                 song = song,
                                 isCurrent = song.id == currentSongId,
@@ -950,6 +983,22 @@ fun RemoteCollectionScreen(
                                 onToggleDownload = { onToggleDownload(song) },
                                 modifier = Modifier.padding(horizontal = 4.dp)
                             )
+                        }
+                        if (loadedCount < songs.size) {
+                            item(key = "remote_loading_more") {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 12.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    CircularProgressIndicator(
+                                        color = MaterialTheme.colorScheme.primary,
+                                        strokeWidth = 2.dp,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
+                            }
                         }
                     }
                 }

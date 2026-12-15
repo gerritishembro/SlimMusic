@@ -370,6 +370,8 @@ class PlaybackService : MediaSessionService() {
                         return
                     }
                 }
+                // Do not auto-advance or substitute another track when this one fails.
+                runCatching { player.pause() }
                 val msg = error.localizedMessage.orEmpty()
                 sharedPlayerHolder.postPlaybackError(
                     if (msg.contains("Source error", ignoreCase = true) || msg.contains("Response code", ignoreCase = true)) {
@@ -639,12 +641,14 @@ class PlaybackService : MediaSessionService() {
                     return@launch
                 }
             }
+            // Keep the failed track stopped instead of letting another item start playing.
+            runCatching { player.pause() }
             val msg = originError?.localizedMessage.orEmpty()
             sharedPlayerHolder.postPlaybackError(
                 if (msg.contains("Source error", ignoreCase = true) || msg.contains("Response code", ignoreCase = true)) {
                     "Stream connection dropped or expired — tap Skip or retry."
                 } else {
-                    msg.ifBlank { "Stream connection dropped or expired — tap Skip or retry." }
+                    msg.ifBlank { "Could not play this track" }
                 }
             )
         }
