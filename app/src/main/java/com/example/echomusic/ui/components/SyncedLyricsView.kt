@@ -1,7 +1,6 @@
 package com.example.echomusic.ui.components
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.echomusic.domain.model.LyricsResult
 import com.example.echomusic.domain.model.UiState
+import com.example.echomusic.ui.theme.CadenceMotion
 
 @Composable
 fun SyncedLyricsView(
@@ -113,7 +113,7 @@ fun SyncedLyricsView(
                                         index < activeLineIndex -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
                                         else -> MaterialTheme.colorScheme.onSurfaceVariant
                                     },
-                                    animationSpec = tween(180),
+                                    animationSpec = CadenceMotion.emphasized(200),
                                     label = "lyric_color"
                                 )
 

@@ -153,6 +153,12 @@ class FastDownloadManager @Inject constructor(
     private val _batchSummary = MutableStateFlow<BatchDownloadSummary?>(null)
     val batchSummary: StateFlow<BatchDownloadSummary?> = _batchSummary.asStateFlow()
 
+    init {
+        scope.launch {
+            runCatching { musicRepository.resetIncompleteDownloadProgress() }
+        }
+    }
+
     fun enqueueTrack(song: Song, prioritize: Boolean = true) {
         if (song.sourceType == SourceType.LOCAL) return
         if (song.downloaded && hasValidLocalFile(song)) return
@@ -380,6 +386,9 @@ class FastDownloadManager @Inject constructor(
         val ordered = if (prioritize) songs.reversed() else songs
         val songsForDbInit = mutableListOf<Song>()
         queueMutex.withLock {
+            if (_batchSummary.value?.hasWorkRemaining != true) {
+                batchTrackIds.clear()
+            }
             if (trackAsBatch) {
                 batchTrackIds.clear()
                 songs.forEach { batchTrackIds.add(it.id) }
@@ -1025,6 +1034,11 @@ class FastDownloadManager @Inject constructor(
         val queued = items.count { it.status == TrackDownloadStatus.QUEUED }
         val paused = items.count { it.status == TrackDownloadStatus.PAUSED }
         val failed = items.count { it.status == TrackDownloadStatus.FAILED }
+        if (active == 0 && queued == 0 && paused == 0) {
+            batchTrackIds.clear()
+            _batchSummary.value = null
+            return
+        }
         val progressSum = items.sumOf { info ->
             when (info.status) {
                 TrackDownloadStatus.COMPLETED -> 1.0

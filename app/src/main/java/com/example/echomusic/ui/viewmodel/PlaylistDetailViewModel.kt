@@ -45,15 +45,14 @@ class PlaylistDetailViewModel @Inject constructor(
     ) { list, dlStates ->
         list.map { song ->
             val dl = dlStates[song.id]
-            if (dl != null) {
-                when (dl.status) {
-                    TrackDownloadStatus.COMPLETED -> song.copy(downloaded = true, downloadProgress = 1f)
-                    TrackDownloadStatus.DOWNLOADING, TrackDownloadStatus.QUEUED, TrackDownloadStatus.PAUSED ->
-                        song.copy(downloaded = false, downloadProgress = dl.progress.coerceAtLeast(0.02f))
-                    TrackDownloadStatus.FAILED, TrackDownloadStatus.CANCELLED ->
-                        song.copy(downloaded = false, downloadProgress = 0f)
-                }
-            } else song
+            when (dl?.status) {
+                TrackDownloadStatus.COMPLETED -> song.copy(downloaded = true, downloadProgress = 1f)
+                TrackDownloadStatus.DOWNLOADING, TrackDownloadStatus.QUEUED, TrackDownloadStatus.PAUSED ->
+                    song.copy(downloaded = false, downloadProgress = dl.progress.coerceAtLeast(0.02f))
+                TrackDownloadStatus.FAILED, TrackDownloadStatus.CANCELLED ->
+                    song.copy(downloaded = false, downloadProgress = 0f)
+                null -> if (song.downloaded) song.copy(downloadProgress = 1f) else song.copy(downloadProgress = 0f)
+            }
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
@@ -131,18 +130,17 @@ class RemoteCollectionViewModel @Inject constructor(
                         song.copy(
                             liked = status.liked,
                             downloaded = status.downloaded,
-                            downloadProgress = status.downloadProgress
+                            downloadProgress = if (status.downloaded) 1f else 0f
                         )
                     }
-                    if (dl != null) {
-                        when (dl.status) {
-                            TrackDownloadStatus.COMPLETED -> base.copy(downloaded = true, downloadProgress = 1f)
-                            TrackDownloadStatus.DOWNLOADING, TrackDownloadStatus.QUEUED, TrackDownloadStatus.PAUSED ->
-                                base.copy(downloaded = false, downloadProgress = dl.progress.coerceAtLeast(0.02f))
-                            TrackDownloadStatus.FAILED, TrackDownloadStatus.CANCELLED ->
-                                base.copy(downloaded = false, downloadProgress = 0f)
-                        }
-                    } else base
+                    when (dl?.status) {
+                        TrackDownloadStatus.COMPLETED -> base.copy(downloaded = true, downloadProgress = 1f)
+                        TrackDownloadStatus.DOWNLOADING, TrackDownloadStatus.QUEUED, TrackDownloadStatus.PAUSED ->
+                            base.copy(downloaded = false, downloadProgress = dl.progress.coerceAtLeast(0.02f))
+                        TrackDownloadStatus.FAILED, TrackDownloadStatus.CANCELLED ->
+                            base.copy(downloaded = false, downloadProgress = 0f)
+                        null -> base
+                    }
                 }
             )
             else -> state

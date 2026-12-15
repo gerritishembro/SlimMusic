@@ -11,17 +11,20 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -38,11 +41,13 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Backspace
 import androidx.compose.material.icons.automirrored.outlined.QueueMusic
+import androidx.compose.material.icons.automirrored.rounded.KeyboardReturn
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.GraphicEq
@@ -50,11 +55,11 @@ import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.LibraryMusic
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -65,31 +70,43 @@ import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -101,19 +118,29 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.echomusic.domain.model.Song
+import com.example.echomusic.service.AudioReactiveMetrics
 import com.example.echomusic.ui.components.AddToPlaylistSheet
+import com.example.echomusic.ui.components.BenDanceFullscreenStage
+import com.example.echomusic.ui.components.BenMascotCanvas
+import com.example.echomusic.ui.components.BenTopRightBadge
 import com.example.echomusic.ui.components.FullPlayerSheet
 import com.example.echomusic.ui.components.HairlineDivider
 import com.example.echomusic.ui.components.LocalAudioMetricsSampler
+import com.example.echomusic.ui.components.LocalBenHomeCenterReporter
+import com.example.echomusic.ui.components.LocalBenSearchTrigger
+import com.example.echomusic.ui.components.LocalHideInlineBen
 import com.example.echomusic.ui.components.LocalMascotIsPlaying
 import com.example.echomusic.ui.components.LocalMascotMood
-import com.example.echomusic.ui.components.LocalPointerFocusOffset
+import com.example.echomusic.ui.components.LocalPointerFocusHolder
+import com.example.echomusic.ui.components.MascotMood
 import com.example.echomusic.ui.components.MiniPlayer
+import com.example.echomusic.ui.components.PointerFocusHolder
 import com.example.echomusic.ui.components.QueueSheet
 import com.example.echomusic.ui.components.SlimMusicWordmark
 import com.example.echomusic.ui.components.classifySongMood
 import com.example.echomusic.ui.components.rememberAppHaptics
 import com.example.echomusic.ui.components.tactileClickable
+import com.example.echomusic.ui.components.tactilePress
 import com.example.echomusic.ui.navigation.DiscoverRoute
 import com.example.echomusic.ui.navigation.HomeRoute
 import com.example.echomusic.ui.navigation.LibraryRoute
@@ -128,19 +155,30 @@ import com.example.echomusic.ui.screens.PlaylistDetailScreen
 import com.example.echomusic.ui.screens.RemoteCollectionScreen
 import com.example.echomusic.ui.screens.SearchScreen
 import com.example.echomusic.ui.screens.SettingsScreen
-import com.example.echomusic.ui.theme.DockGlassSurface
+import com.example.echomusic.ui.theme.CadenceMotion
 import com.example.echomusic.ui.theme.EchoMusicTheme
+import com.example.echomusic.ui.theme.EmphasizedAccelerateEasing
+import com.example.echomusic.ui.theme.EmphasizedEasing
 import com.example.echomusic.ui.theme.HairlineBorder
 import com.example.echomusic.ui.theme.LocalSlimTheme
+import com.example.echomusic.ui.theme.TextPrimary
 import com.example.echomusic.ui.viewmodel.MainViewModel
 import com.example.echomusic.ui.viewmodel.PlayerViewModel
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.auth
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.math.PI
+import kotlin.math.hypot
+import kotlin.math.sin
 
 private data class TopLevelDestination(
     val label: String,
@@ -150,7 +188,15 @@ private data class TopLevelDestination(
     val testTag: String
 )
 
-private val topLevelDestinations = listOf(
+private enum class BenStageMode {
+    DOCKED,
+    SEARCH_ROAM,
+    SEARCH_CLICK,
+    SEARCH_TYPING,
+    SEARCH_FLASH
+}
+
+private val headerNavDestinations = listOf(
     TopLevelDestination(
         label = "Home",
         selectedIcon = Icons.Rounded.Home,
@@ -159,34 +205,43 @@ private val topLevelDestinations = listOf(
         testTag = "nav_home"
     ),
     TopLevelDestination(
-        label = "Swipe",
-        selectedIcon = Icons.Rounded.Explore,
-        unselectedIcon = Icons.Outlined.Explore,
-        route = DiscoverRoute,
-        testTag = "nav_discover"
+        label = "Search",
+        selectedIcon = Icons.Rounded.Search,
+        unselectedIcon = Icons.Outlined.Search,
+        route = SearchRoute,
+        testTag = "nav_search"
     ),
     TopLevelDestination(
-        label = "Library",
+        label = "Playlists",
         selectedIcon = Icons.Rounded.LibraryMusic,
         unselectedIcon = Icons.Outlined.LibraryMusic,
         route = LibraryRoute,
         testTag = "nav_library"
     ),
     TopLevelDestination(
-        label = "Search",
-        selectedIcon = Icons.Rounded.Search,
-        unselectedIcon = Icons.Outlined.Search,
-        route = SearchRoute,
-        testTag = "nav_search"
+        label = "Settings",
+        selectedIcon = Icons.Rounded.Settings,
+        unselectedIcon = Icons.Outlined.Settings,
+        route = SettingsRoute,
+        testTag = "nav_settings"
     )
+)
+
+private val railDestinations = headerNavDestinations + TopLevelDestination(
+    label = "Swipe",
+    selectedIcon = Icons.Rounded.Explore,
+    unselectedIcon = Icons.Outlined.Explore,
+    route = DiscoverRoute,
+    testTag = "nav_discover"
 )
 
 private fun NavDestination?.topLevelIndex(): Int? = when {
     this == null -> null
     hasRoute<HomeRoute>() -> 0
-    hasRoute<DiscoverRoute>() -> 1
+    hasRoute<SearchRoute>() -> 1
     hasRoute<LibraryRoute>() -> 2
-    hasRoute<SearchRoute>() -> 3
+    hasRoute<SettingsRoute>() -> 3
+    hasRoute<DiscoverRoute>() -> 4
     else -> null
 }
 
@@ -231,7 +286,9 @@ private fun SlimMusicShell(
 
     val currentSong by playerViewModel.currentSong.collectAsStateWithLifecycle()
     val isPlaying by playerViewModel.isPlaying.collectAsStateWithLifecycle()
+    val isActuallyPlaying by playerViewModel.isActuallyPlaying.collectAsStateWithLifecycle()
     val isBuffering by playerViewModel.isBuffering.collectAsStateWithLifecycle()
+    val isAudioActivelyPlaying = isActuallyPlaying && !isBuffering && currentSong != null
     val queue by playerViewModel.queue.collectAsStateWithLifecycle()
     val currentIndex by playerViewModel.currentIndex.collectAsStateWithLifecycle()
     val shuffleEnabled by playerViewModel.shuffleEnabled.collectAsStateWithLifecycle()
@@ -249,6 +306,7 @@ private fun SlimMusicShell(
     var showPlayerLyrics by rememberSaveable { mutableStateOf(false) }
     var showQueueSheet by remember { mutableStateOf(false) }
     var showQuickMenuSheet by remember { mutableStateOf(false) }
+    var showBenDanceMode by rememberSaveable { mutableStateOf(false) }
     var addToPlaylistTarget by remember { mutableStateOf<Song?>(null) }
     var askedNotificationPermission by rememberSaveable { mutableStateOf(false) }
 
@@ -302,29 +360,316 @@ private fun SlimMusicShell(
     ) {
         val haptics = rememberAppHaptics()
         val slimTheme = LocalSlimTheme.current
+        val shellScope = rememberCoroutineScope()
+        val density = LocalDensity.current
         val navBackStackEntry by navController.currentBackStackEntryAsState()
         val currentDestination = navBackStackEntry?.destination
         val showPrimaryNav = currentDestination == null ||
             currentDestination.hasRoute<HomeRoute>() ||
-            currentDestination.hasRoute<DiscoverRoute>() ||
+            currentDestination.hasRoute<SearchRoute>() ||
             currentDestination.hasRoute<LibraryRoute>() ||
-            currentDestination.hasRoute<SearchRoute>()
+            currentDestination.hasRoute<SettingsRoute>() ||
+            currentDestination.hasRoute<DiscoverRoute>()
         val isOnDiscover = currentDestination?.hasRoute<DiscoverRoute>() == true
-        var lastPointerRootOffset by remember { mutableStateOf<Offset?>(null) }
 
-        val mascotMood = remember(currentSong?.id, currentSong?.title, currentSong?.artist, isPlaying) {
-            classifySongMood(currentSong, isPlaying)
+        val (headerEyebrow, headerTitle) = when {
+            currentDestination == null || currentDestination.hasRoute<HomeRoute>() -> "Good evening" to "Listen"
+            currentDestination.hasRoute<SearchRoute>() -> "Discover music" to "Search"
+            currentDestination.hasRoute<LibraryRoute>() -> "Your library" to "Playlists"
+            currentDestination.hasRoute<SettingsRoute>() -> "Preferences" to "Settings"
+            currentDestination.hasRoute<DiscoverRoute>() -> "Music Swipe" to "Discover"
+            else -> "SlimMusic" to ""
         }
 
+        val pointerFocusHolder = remember { PointerFocusHolder() }
+        var shellOriginInRoot by remember { mutableStateOf(Offset.Zero) }
+        var benHomeCenterInRoot by remember { mutableStateOf<Offset?>(null) }
+        var searchButtonCenterInRoot by remember { mutableStateOf<Offset?>(null) }
+        var keyboardBoundsInRoot by remember { mutableStateOf<Rect?>(null) }
+        var shellWidthPx by remember { mutableFloatStateOf(0f) }
+        var shellHeightPx by remember { mutableFloatStateOf(0f) }
+
+        var benStageMode by remember { mutableStateOf(BenStageMode.DOCKED) }
+        var benPosLocal by remember { mutableStateOf(Offset.Zero) }
+        var benWalkSpeed by remember { mutableFloatStateOf(0f) }
+        var benWalkFacingX by remember { mutableFloatStateOf(0f) }
+        var benOverrideLook by remember { mutableStateOf<Offset?>(null) }
+        var benOverlayBurstSeq by remember { mutableIntStateOf(0) }
+        var benTypingQuery by remember { mutableStateOf<String?>(null) }
+        var benKeyboardVisible by remember { mutableStateOf(false) }
+        var benHighlightedKey by remember { mutableStateOf<String?>(null) }
+        var benFlashAlpha by remember { mutableFloatStateOf(0f) }
+        var benClickRippleProgress by remember { mutableFloatStateOf(-1f) }
+        var benClickRippleLocal by remember { mutableStateOf(Offset.Zero) }
+        var benSequenceJob by remember { mutableStateOf<Job?>(null) }
+
+        val mascotMood = remember(currentSong?.id, currentSong?.title, currentSong?.artist, isAudioActivelyPlaying) {
+            classifySongMood(currentSong, isAudioActivelyPlaying)
+        }
+
+        fun navigateTopLevel(route: Any) {
+            navController.navigate(route) {
+                popUpTo(navController.graph.findStartDestination().id) {
+                    saveState = true
+                }
+                launchSingleTop = true
+                restoreState = true
+            }
+        }
+
+        fun triggerBenSearchSequence() {
+            if (benStageMode != BenStageMode.DOCKED) {
+                return
+            }
+            pointerFocusHolder.recordActivity()
+            benSequenceJob?.cancel()
+            benSequenceJob = shellScope.launch {
+                val origin = shellOriginInRoot
+                val startLocal = benHomeCenterInRoot?.let { it - origin }
+                    ?: Offset(
+                        x = (shellWidthPx - with(density) { 40.dp.toPx() }).coerceAtLeast(with(density) { 120.dp.toPx() }),
+                        y = with(density) { 64.dp.toPx() }
+                    )
+                val fallbackSearchLocal = Offset(
+                    x = (shellWidthPx - with(density) { 160.dp.toPx() }).coerceAtLeast(with(density) { 80.dp.toPx() }),
+                    y = with(density) { 64.dp.toPx() }
+                )
+                val targetSearchLocal = searchButtonCenterInRoot?.let { it - origin } ?: fallbackSearchLocal
+
+                // Pick the exact recommended track right away and start preloading its stream in parallel
+                val pickedSong = playerViewModel.playerConnection.pickRecommendedSongForBen()
+                if (pickedSong == null) {
+                    benStageMode = BenStageMode.DOCKED
+                    return@launch
+                }
+                val preloadJob = shellScope.launch {
+                    playerViewModel.playerConnection.preloadSongForBen(pickedSong)
+                }
+
+                try {
+                    benPosLocal = startLocal
+                    benOverrideLook = null
+                    benStageMode = BenStageMode.SEARCH_ROAM
+
+                    // Phase 1: Smooth cubic-eased curved walk across top bar to Search button (zero linear curves)
+                    val distPx = hypot(targetSearchLocal.x - startLocal.x, targetSearchLocal.y - startLocal.y)
+                    val roamDurationSec = (distPx / with(density) { 420.dp.toPx() }).coerceIn(0.46f, 0.78f)
+                    val controlOffsetY = with(density) { 28.dp.toPx() }
+                    val midPoint = Offset(
+                        x = (startLocal.x + targetSearchLocal.x) * 0.5f,
+                        y = (startLocal.y + targetSearchLocal.y) * 0.5f + controlOffsetY
+                    )
+                    var roamElapsed = 0f
+                    var lastNanos = 0L
+                    while (roamElapsed < roamDurationSec) {
+                        withFrameNanos { now ->
+                            val dt = if (lastNanos == 0L) 0.016f
+                            else ((now - lastNanos) / 1_000_000_000f).coerceIn(0.001f, 0.05f)
+                            lastNanos = now
+                            roamElapsed += dt
+                            val u = (roamElapsed / roamDurationSec).coerceIn(0f, 1f)
+                            val eased = EmphasizedEasing.transform(u)
+                            val oneMinusT = 1f - eased
+                            val nextX = oneMinusT * oneMinusT * startLocal.x +
+                                2f * oneMinusT * eased * midPoint.x +
+                                eased * eased * targetSearchLocal.x
+                            val nextY = oneMinusT * oneMinusT * startLocal.y +
+                                2f * oneMinusT * eased * midPoint.y +
+                                eased * eased * targetSearchLocal.y
+                            val dx = nextX - benPosLocal.x
+                            benPosLocal = Offset(nextX, nextY)
+                            benWalkFacingX = when {
+                                dx > 0.3f -> 1f
+                                dx < -0.3f -> -1f
+                                else -> if (targetSearchLocal.x >= startLocal.x) 1f else -1f
+                            }
+                            benWalkSpeed = (sin(u * PI.toFloat()) * 2.0f).coerceAtLeast(0.45f)
+                            benOverrideLook = Offset(benWalkFacingX * 0.85f, 0.25f)
+                        }
+                    }
+
+                    // Phase 2: Click the Search button with quadratic-eased ripple burst & open SearchScreen
+                    benPosLocal = targetSearchLocal
+                    benWalkSpeed = 0f
+                    benWalkFacingX = 0f
+                    benStageMode = BenStageMode.SEARCH_CLICK
+                    benOverlayBurstSeq++
+                    haptics.confirm()
+                    benClickRippleLocal = targetSearchLocal
+                    benTypingQuery = ""
+                    navigateTopLevel(SearchRoute)
+
+                    var clickElapsed = 0f
+                    lastNanos = 0L
+                    while (clickElapsed < 0.28f) {
+                        withFrameNanos { now ->
+                            val dt = if (lastNanos == 0L) 0.016f
+                            else ((now - lastNanos) / 1_000_000_000f).coerceIn(0.001f, 0.05f)
+                            lastNanos = now
+                            clickElapsed += dt
+                            val u = (clickElapsed / 0.28f).coerceIn(0f, 1f)
+                            benClickRippleProgress = EmphasizedEasing.transform(u)
+                        }
+                    }
+                    benClickRippleProgress = -1f
+
+                    // Phase 3: Open animated keyboard, glide onto it with non-linear Bezier arc, type track title
+                    benStageMode = BenStageMode.SEARCH_TYPING
+                    benKeyboardVisible = true
+                    delay(180L)
+
+                    val kbBounds = keyboardBoundsInRoot
+                    val kbLocalLeft = if (kbBounds != null) kbBounds.left - origin.x else with(density) { 24.dp.toPx() }
+                    val kbLocalRight = if (kbBounds != null) kbBounds.right - origin.x else (shellWidthPx - with(density) { 24.dp.toPx() })
+                    val kbLocalTop = if (kbBounds != null) kbBounds.top - origin.y else (shellHeightPx - with(density) { 248.dp.toPx() })
+                    val kbPerchY = (kbLocalTop - with(density) { 22.dp.toPx() }).coerceAtLeast(with(density) { 80.dp.toPx() })
+                    val kbCenterX = (kbLocalLeft + kbLocalRight) * 0.5f
+
+                    val perchStart = benPosLocal
+                    val perchTarget = Offset(kbCenterX, kbPerchY)
+                    var hopElapsed = 0f
+                    lastNanos = 0L
+                    while (hopElapsed < 0.30f) {
+                        withFrameNanos { now ->
+                            val dt = if (lastNanos == 0L) 0.016f
+                            else ((now - lastNanos) / 1_000_000_000f).coerceIn(0.001f, 0.05f)
+                            lastNanos = now
+                            hopElapsed += dt
+                            val u = (hopElapsed / 0.30f).coerceIn(0f, 1f)
+                            val eased = EmphasizedEasing.transform(u)
+                            val arcY = -sin(eased * PI.toFloat()) * with(density) { 32.dp.toPx() }
+                            benPosLocal = Offset(
+                                x = perchStart.x + (perchTarget.x - perchStart.x) * eased,
+                                y = perchStart.y + (perchTarget.y - perchStart.y) * eased + arcY
+                            )
+                            benWalkFacingX = if (perchTarget.x >= perchStart.x) 1f else -1f
+                            benWalkSpeed = 1.25f * sin(eased * PI.toFloat()).coerceAtLeast(0.2f)
+                            benOverrideLook = Offset(0f, 0.6f)
+                        }
+                    }
+                    benWalkSpeed = 0f
+                    benWalkFacingX = 0f
+
+                    // Wait briefly for preload only to speed up playback, never fall back to a random track
+                    withTimeoutOrNull(1800L) {
+                        if (preloadJob.isActive) {
+                            preloadJob.join()
+                        }
+                    }
+
+                    val targetText = pickedSong.title.trim().ifBlank { "Music" }.take(26)
+                    val built = StringBuilder()
+                    for (ch in targetText) {
+                        val keyToken = benKeyTokenForChar(ch)
+                        val keyFractionX = benKeyXFraction(keyToken)
+                        val targetKeyX = kbLocalLeft + (kbLocalRight - kbLocalLeft) * keyFractionX
+                        val prevX = benPosLocal.x
+                        val keyMoveDist = targetKeyX - prevX
+                        benWalkFacingX = when {
+                            keyMoveDist > 8f -> 1f
+                            keyMoveDist < -8f -> -1f
+                            else -> 0f
+                        }
+                        benWalkSpeed = if (kotlin.math.abs(keyMoveDist) > 12f) 1.0f else 0f
+                        benPosLocal = Offset(prevX + keyMoveDist * 0.65f, kbPerchY)
+                        benHighlightedKey = keyToken
+                        benOverrideLook = Offset(((keyFractionX - 0.5f) * 1.4f).coerceIn(-0.9f, 0.9f), 0.78f)
+                        built.append(ch)
+                        benTypingQuery = built.toString()
+                        if (built.length % 3 == 1) {
+                            haptics.tick()
+                        }
+                        delay(46L)
+                    }
+
+                    benWalkSpeed = 0f
+                    benWalkFacingX = 0f
+                    val enterX = kbLocalLeft + (kbLocalRight - kbLocalLeft) * 0.88f
+                    benPosLocal = Offset(enterX, kbPerchY)
+                    benHighlightedKey = "ENTER"
+                    benOverrideLook = Offset(0.65f, 0.85f)
+                    haptics.confirm()
+                    benOverlayBurstSeq++
+                    delay(170L)
+
+                    // Phase 4: Emphasized white flash returns cleanly to Home playing the new preloaded song
+                    benStageMode = BenStageMode.SEARCH_FLASH
+                    var flashUpElapsed = 0f
+                    lastNanos = 0L
+                    while (flashUpElapsed < 0.16f) {
+                        withFrameNanos { now ->
+                            val dt = if (lastNanos == 0L) 0.016f
+                            else ((now - lastNanos) / 1_000_000_000f).coerceIn(0.001f, 0.05f)
+                            lastNanos = now
+                            flashUpElapsed += dt
+                            val u = (flashUpElapsed / 0.16f).coerceIn(0f, 1f)
+                            benFlashAlpha = EmphasizedEasing.transform(u) * 0.95f
+                        }
+                    }
+
+                    benKeyboardVisible = false
+                    benHighlightedKey = null
+                    benTypingQuery = null
+                    benOverrideLook = null
+                    navigateTopLevel(HomeRoute)
+                    playerViewModel.playerConnection.playSingleSongWithSimilar(pickedSong)
+                    benStageMode = BenStageMode.DOCKED
+
+                    var flashDownElapsed = 0f
+                    lastNanos = 0L
+                    while (flashDownElapsed < 0.28f) {
+                        withFrameNanos { now ->
+                            val dt = if (lastNanos == 0L) 0.016f
+                            else ((now - lastNanos) / 1_000_000_000f).coerceIn(0.001f, 0.05f)
+                            lastNanos = now
+                            flashDownElapsed += dt
+                            val k = (flashDownElapsed / 0.28f).coerceIn(0f, 1f)
+                            val easedOut = EmphasizedAccelerateEasing.transform(k)
+                            benFlashAlpha = (1f - easedOut) * 0.95f
+                        }
+                    }
+                    benFlashAlpha = 0f
+                } finally {
+                    benKeyboardVisible = false
+                    benHighlightedKey = null
+                    benTypingQuery = null
+                    benOverrideLook = null
+                    benWalkSpeed = 0f
+                    benWalkFacingX = 0f
+                    benClickRippleProgress = -1f
+                    benFlashAlpha = 0f
+                    benStageMode = BenStageMode.DOCKED
+                }
+            }
+        }
+
+        val playingFromContext = currentSong?.let { song ->
+            song.album.ifBlank { song.artist }
+        }.orEmpty()
+
         CompositionLocalProvider(
-            LocalPointerFocusOffset provides lastPointerRootOffset,
-            LocalMascotIsPlaying provides isPlaying,
+            LocalPointerFocusHolder provides pointerFocusHolder,
+            LocalMascotIsPlaying provides isAudioActivelyPlaying,
             LocalAudioMetricsSampler provides audioMetricsSampler,
-            LocalMascotMood provides mascotMood
+            LocalMascotMood provides mascotMood,
+            LocalBenSearchTrigger provides { triggerBenSearchSequence() },
+            LocalBenHomeCenterReporter provides { center -> benHomeCenterInRoot = center },
+            LocalHideInlineBen provides (benStageMode != BenStageMode.DOCKED)
+        ) {
+        Surface(
+            color = Color.Transparent,
+            contentColor = TextPrimary,
+            modifier = Modifier.fillMaxSize()
         ) {
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
+                .onGloballyPositioned { coords ->
+                    val bounds = coords.boundsInRoot()
+                    shellOriginInRoot = bounds.topLeft
+                    shellWidthPx = bounds.width
+                    shellHeightPx = bounds.height
+                }
                 .pointerInput(Unit) {
                     awaitPointerEventScope {
                         while (true) {
@@ -332,7 +677,7 @@ private fun SlimMusicShell(
                             val activeChange = event.changes.firstOrNull { it.pressed }
                                 ?: event.changes.firstOrNull()
                             if (activeChange != null && event.changes.any { it.pressed }) {
-                                lastPointerRootOffset = activeChange.position
+                                pointerFocusHolder.recordPointer(activeChange.position)
                             }
                         }
                     }
@@ -340,7 +685,7 @@ private fun SlimMusicShell(
                 .background(MaterialTheme.colorScheme.background)
                 .drawWithCache {
                     val glowAlpha = if (!slimTheme.pureAmoled && slimTheme.ambientGlowIntensity > 0.02f) {
-                        (0.20f * slimTheme.ambientGlowIntensity).coerceIn(0.03f, 0.25f)
+                        (0.18f * slimTheme.ambientGlowIntensity).coerceIn(0.03f, 0.24f)
                     } else 0f
                     val brush = Brush.radialGradient(
                         colors = listOf(
@@ -367,28 +712,23 @@ private fun SlimMusicShell(
                             .fillMaxHeight()
                             .statusBarsPadding()
                             .navigationBarsPadding()
-                            .border(1.dp, HairlineBorder)
+                            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                     ) {
                         Spacer(modifier = Modifier.weight(1f))
-                        topLevelDestinations.forEach { dest ->
+                        railDestinations.forEach { dest ->
                             val selected = when (dest.route) {
-                                HomeRoute -> currentDestination?.hasRoute<HomeRoute>() == true
-                                DiscoverRoute -> currentDestination?.hasRoute<DiscoverRoute>() == true
-                                LibraryRoute -> currentDestination?.hasRoute<LibraryRoute>() == true
+                                HomeRoute -> currentDestination == null || currentDestination.hasRoute<HomeRoute>()
                                 SearchRoute -> currentDestination?.hasRoute<SearchRoute>() == true
+                                LibraryRoute -> currentDestination?.hasRoute<LibraryRoute>() == true
+                                SettingsRoute -> currentDestination?.hasRoute<SettingsRoute>() == true
+                                DiscoverRoute -> currentDestination?.hasRoute<DiscoverRoute>() == true
                                 else -> false
                             }
                             NavigationRailItem(
                                 selected = selected,
                                 onClick = {
                                     haptics.tap()
-                                    navController.navigate(dest.route) {
-                                        popUpTo(navController.graph.findStartDestination().id) {
-                                            saveState = true
-                                        }
-                                        launchSingleTop = true
-                                        restoreState = true
-                                    }
+                                    navigateTopLevel(dest.route)
                                 },
                                 icon = {
                                     Icon(
@@ -398,13 +738,23 @@ private fun SlimMusicShell(
                                 },
                                 label = { Text(dest.label) },
                                 colors = NavigationRailItemDefaults.colors(
-                                    selectedIconColor = MaterialTheme.colorScheme.primary,
+                                    selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
                                     selectedTextColor = MaterialTheme.colorScheme.primary,
-                                    indicatorColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
                                     unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                     unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
                                 ),
-                                modifier = Modifier.testTag(dest.testTag)
+                                modifier = Modifier
+                                    .testTag(dest.testTag)
+                                    .then(
+                                        if (dest.route == SearchRoute) {
+                                            Modifier.onGloballyPositioned { coords ->
+                                                searchButtonCenterInRoot = coords.boundsInRoot().center
+                                            }
+                                        } else {
+                                            Modifier
+                                        }
+                                    )
                             )
                         }
                         Spacer(modifier = Modifier.weight(1f))
@@ -416,17 +766,35 @@ private fun SlimMusicShell(
                     containerColor = Color.Transparent,
                     contentWindowInsets = WindowInsets.navigationBars,
                     snackbarHost = { SnackbarHost(snackbarHostState) },
+                    topBar = {
+                        if (showPrimaryNav) {
+                            CadenceTopHeader(
+                                eyebrow = headerEyebrow,
+                                title = headerTitle,
+                                showInlineNavIcons = !useNavigationRail,
+                                currentDestination = currentDestination,
+                                isPlaying = isAudioActivelyPlaying,
+                                onSearchIconPositioned = { searchButtonCenterInRoot = it },
+                                onNavigate = { route ->
+                                    haptics.tap()
+                                    navigateTopLevel(route)
+                                }
+                            )
+                        }
+                    },
                     bottomBar = {
                         Column(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .navigationBarsPadding(),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             AnimatedVisibility(
                                 visible = currentSong != null && !isOnDiscover,
-                                enter = slideInVertically(tween(200, easing = FastOutSlowInEasing)) { it } +
-                                    fadeIn(tween(150)),
-                                exit = slideOutVertically(tween(180, easing = FastOutSlowInEasing)) { it } +
-                                    fadeOut(tween(140))
+                                enter = slideInVertically(CadenceMotion.sheetEnter()) { it } +
+                                    fadeIn(CadenceMotion.emphasized(200)),
+                                exit = slideOutVertically(CadenceMotion.sheetExit()) { it } +
+                                    fadeOut(CadenceMotion.sheetExit())
                             ) {
                                 currentSong?.let { activeSong ->
                                     Box(
@@ -450,39 +818,15 @@ private fun SlimMusicShell(
                                             onExpand = {
                                                 showPlayerLyrics = false
                                                 isPlayerExpanded = true
-                                            },
-                                            modifier = if (!useNavigationRail && showPrimaryNav) {
-                                                Modifier
-                                            } else {
-                                                Modifier.navigationBarsPadding()
                                             }
                                         )
                                     }
                                 }
                             }
-
-                            if (!useNavigationRail && showPrimaryNav) {
-                                FloatingSlimDock(
-                                    currentDestination = currentDestination,
-                                    onNavigate = { route ->
-                                        haptics.tap()
-                                        navController.navigate(route) {
-                                            popUpTo(navController.graph.findStartDestination().id) {
-                                                saveState = true
-                                            }
-                                            launchSingleTop = true
-                                            restoreState = true
-                                        }
-                                    },
-                                    onOpenMenu = {
-                                        haptics.tap()
-                                        showQuickMenuSheet = true
-                                    }
-                                )
-                            }
                         }
                     }
                 ) { innerPadding ->
+                    val topPadding = innerPadding.calculateTopPadding()
                     val bottomPadding = innerPadding.calculateBottomPadding()
 
                     NavHost(
@@ -494,11 +838,11 @@ private fun SlimMusicShell(
                             val toTab = targetState.destination.topLevelIndex()
                             if (fromTab != null && toTab != null) {
                                 val dir = if (toTab >= fromTab) 1 else -1
-                                fadeIn(tween(180, easing = FastOutSlowInEasing)) +
-                                    slideInHorizontally(tween(200, easing = FastOutSlowInEasing)) { dir * it / 10 }
+                                fadeIn(CadenceMotion.emphasized(240)) +
+                                    slideInHorizontally(CadenceMotion.emphasized(260)) { dir * it / 12 }
                             } else {
-                                fadeIn(tween(180, easing = FastOutSlowInEasing)) +
-                                    slideInHorizontally(tween(220, easing = FastOutSlowInEasing)) { it / 4 }
+                                fadeIn(CadenceMotion.emphasized(240)) +
+                                    slideInHorizontally(CadenceMotion.sheetEnter()) { it / 5 }
                             }
                         },
                         exitTransition = {
@@ -506,11 +850,11 @@ private fun SlimMusicShell(
                             val toTab = targetState.destination.topLevelIndex()
                             if (fromTab != null && toTab != null) {
                                 val dir = if (toTab >= fromTab) -1 else 1
-                                fadeOut(tween(140, easing = FastOutSlowInEasing)) +
-                                    slideOutHorizontally(tween(180, easing = FastOutSlowInEasing)) { dir * it / 12 }
+                                fadeOut(CadenceMotion.sheetExit()) +
+                                    slideOutHorizontally(CadenceMotion.sheetExit()) { dir * it / 14 }
                             } else {
-                                fadeOut(tween(140, easing = FastOutSlowInEasing)) +
-                                    slideOutHorizontally(tween(200, easing = FastOutSlowInEasing)) { -it / 10 }
+                                fadeOut(CadenceMotion.sheetExit()) +
+                                    slideOutHorizontally(CadenceMotion.sheetExit()) { -it / 12 }
                             }
                         },
                         popEnterTransition = {
@@ -518,11 +862,11 @@ private fun SlimMusicShell(
                             val toTab = targetState.destination.topLevelIndex()
                             if (fromTab != null && toTab != null) {
                                 val dir = if (toTab >= fromTab) 1 else -1
-                                fadeIn(tween(180, easing = FastOutSlowInEasing)) +
-                                    slideInHorizontally(tween(200, easing = FastOutSlowInEasing)) { dir * it / 10 }
+                                fadeIn(CadenceMotion.emphasized(240)) +
+                                    slideInHorizontally(CadenceMotion.emphasized(260)) { dir * it / 12 }
                             } else {
-                                fadeIn(tween(180, easing = FastOutSlowInEasing)) +
-                                    slideInHorizontally(tween(200, easing = FastOutSlowInEasing)) { -it / 10 }
+                                fadeIn(CadenceMotion.emphasized(240)) +
+                                    slideInHorizontally(CadenceMotion.emphasized(260)) { -it / 12 }
                             }
                         },
                         popExitTransition = {
@@ -530,11 +874,11 @@ private fun SlimMusicShell(
                             val toTab = targetState.destination.topLevelIndex()
                             if (fromTab != null && toTab != null) {
                                 val dir = if (toTab >= fromTab) -1 else 1
-                                fadeOut(tween(140, easing = FastOutSlowInEasing)) +
-                                    slideOutHorizontally(tween(180, easing = FastOutSlowInEasing)) { dir * it / 12 }
+                                fadeOut(CadenceMotion.sheetExit()) +
+                                    slideOutHorizontally(CadenceMotion.sheetExit()) { dir * it / 14 }
                             } else {
-                                fadeOut(tween(150, easing = FastOutSlowInEasing)) +
-                                    slideOutHorizontally(tween(220, easing = FastOutSlowInEasing)) { it / 4 }
+                                fadeOut(CadenceMotion.sheetExit()) +
+                                    slideOutHorizontally(CadenceMotion.sheetExit()) { it / 5 }
                             }
                         }
                     ) {
@@ -542,7 +886,7 @@ private fun SlimMusicShell(
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .statusBarsPadding()
+                                    .padding(top = topPadding)
                             ) {
                                 HomeScreen(
                                     currentSongId = currentSong?.id,
@@ -569,16 +913,10 @@ private fun SlimMusicShell(
                                         )
                                     },
                                     onOpenSettings = {
-                                        navController.navigate(SettingsRoute)
+                                        navigateTopLevel(SettingsRoute)
                                     },
                                     onOpenDiscover = {
-                                        navController.navigate(DiscoverRoute) {
-                                            popUpTo(navController.graph.findStartDestination().id) {
-                                                saveState = true
-                                            }
-                                            launchSingleTop = true
-                                            restoreState = true
-                                        }
+                                        navigateTopLevel(DiscoverRoute)
                                     }
                                 )
                             }
@@ -588,7 +926,7 @@ private fun SlimMusicShell(
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .statusBarsPadding()
+                                    .padding(top = topPadding)
                             ) {
                                 DiscoverScreen(
                                     bottomPadding = bottomPadding,
@@ -601,7 +939,7 @@ private fun SlimMusicShell(
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .statusBarsPadding()
+                                    .padding(top = topPadding)
                             ) {
                                 LibraryScreen(
                                     currentSongId = currentSong?.id,
@@ -628,7 +966,7 @@ private fun SlimMusicShell(
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .statusBarsPadding()
+                                    .padding(top = topPadding)
                             ) {
                                 SearchScreen(
                                     currentSongId = currentSong?.id,
@@ -651,7 +989,8 @@ private fun SlimMusicShell(
                                                 url = collection.url
                                             )
                                         )
-                                    }
+                                    },
+                                    externalBenQuery = benTypingQuery
                                 )
                             }
                         }
@@ -689,13 +1028,20 @@ private fun SlimMusicShell(
                         }
 
                         composable<SettingsRoute> {
-                            SettingsScreen(
-                                bottomPadding = bottomPadding,
-                                onBack = { navController.popBackStack() },
-                                onBeforeSignOut = {
-                                    mainViewModel.stopCloudSync()
-                                }
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(top = topPadding)
+                            ) {
+                                SettingsScreen(
+                                    bottomPadding = bottomPadding,
+                                    onBack = { navController.popBackStack() },
+                                    onBeforeSignOut = {
+                                        mainViewModel.stopCloudSync()
+                                    },
+                                    showStandaloneTopBar = false
+                                )
+                            }
                         }
                     }
                 }
@@ -703,16 +1049,17 @@ private fun SlimMusicShell(
 
             AnimatedVisibility(
                 visible = isPlayerExpanded && currentSong != null,
-                enter = slideInVertically(tween(240, easing = FastOutSlowInEasing)) { it } +
-                    fadeIn(tween(180, easing = FastOutSlowInEasing)),
-                exit = slideOutVertically(tween(200, easing = FastOutSlowInEasing)) { it } +
-                    fadeOut(tween(140, easing = FastOutSlowInEasing)),
+                enter = slideInVertically(CadenceMotion.sheetEnter()) { it } +
+                    fadeIn(CadenceMotion.emphasized(240)),
+                exit = slideOutVertically(CadenceMotion.sheetExit()) { it } +
+                    fadeOut(CadenceMotion.sheetExit()),
                 modifier = Modifier.align(Alignment.Center)
             ) {
                 currentSong?.let { song ->
                     FullPlayerSheet(
                         song = song,
                         isPlaying = isPlaying,
+                        isAudioActivelyPlaying = isAudioActivelyPlaying,
                         isBuffering = isBuffering,
                         positionFlow = playerViewModel.positionMs,
                         durationFlow = playerViewModel.durationMs,
@@ -728,6 +1075,7 @@ private fun SlimMusicShell(
                         audioSessionId = audioSessionId,
                         sleepTimerRemainingMs = sleepTimerRemainingMs,
                         sharedExoPlayer = sharedExoPlayer,
+                        playingFromLabel = playingFromContext,
                         onToggleLyrics = { showPlayerLyrics = it },
                         onCollapse = { isPlayerExpanded = false },
                         onTogglePlayPause = { playerViewModel.playerConnection.togglePlayPause() },
@@ -742,7 +1090,8 @@ private fun SlimMusicShell(
                         onSelectQueueIndex = { idx -> playerViewModel.playerConnection.skipToQueueIndex(idx) },
                         onOpenAddToPlaylist = { addToPlaylistTarget = song },
                         onSetSleepTimer = { mins -> playerViewModel.playerConnection.startSleepTimer(mins) },
-                        onOpenSettings = { navController.navigate(SettingsRoute) }
+                        onOpenSettings = { navigateTopLevel(SettingsRoute) },
+                        onOpenBenDance = { showBenDanceMode = true }
                     )
                 }
             }
@@ -768,7 +1117,8 @@ private fun SlimMusicShell(
             if (showQuickMenuSheet) {
                 ModalBottomSheet(
                     onDismissRequest = { showQuickMenuSheet = false },
-                    containerColor = MaterialTheme.colorScheme.surface
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    contentColor = TextPrimary
                 ) {
                     Column(
                         modifier = Modifier
@@ -779,22 +1129,31 @@ private fun SlimMusicShell(
                     ) {
                         SlimMusicWordmark(
                             accentColor = MaterialTheme.colorScheme.primary,
-                            isPlaying = isPlaying,
+                            isPlaying = isAudioActivelyPlaying,
                             onMascotClick = {
                                 showQuickMenuSheet = false
-                                playerViewModel.playerConnection.playRandomRecommended()
+                                triggerBenSearchSequence()
                             }
                         )
                         Spacer(Modifier.height(4.dp))
                         HairlineDivider()
 
                         QuickMenuRow(
-                            icon = Icons.Outlined.Settings,
-                            title = "Settings & Customization",
-                            subtitle = "Crossfade, speed, album-art tinting & Google account",
+                            icon = Icons.Outlined.AutoAwesome,
+                            title = "Ben Dance Mode",
+                            subtitle = "Fullscreen 60fps dancing Ben stage (Portrait & Landscape)",
                             onClick = {
                                 showQuickMenuSheet = false
-                                navController.navigate(SettingsRoute)
+                                showBenDanceMode = true
+                            }
+                        )
+                        QuickMenuRow(
+                            icon = Icons.Outlined.Settings,
+                            title = "Settings & Customization",
+                            subtitle = "Crossfade, speed, album-art tinting & battery protection",
+                            onClick = {
+                                showQuickMenuSheet = false
+                                navigateTopLevel(SettingsRoute)
                             }
                         )
                         QuickMenuRow(
@@ -859,113 +1218,215 @@ private fun SlimMusicShell(
                     onDismiss = { addToPlaylistTarget = null }
                 )
             }
+
+            // Fullscreen Ben Dance Mode overlay (Portrait & Landscape)
+            AnimatedVisibility(
+                visible = showBenDanceMode,
+                enter = fadeIn(CadenceMotion.emphasized(240)),
+                exit = fadeOut(CadenceMotion.sheetExit())
+            ) {
+                BenDanceFullscreenStage(
+                    song = currentSong,
+                    isPlaying = isAudioActivelyPlaying,
+                    accentColor = MaterialTheme.colorScheme.primary,
+                    audioMetricsSampler = audioMetricsSampler,
+                    mood = mascotMood,
+                    onTogglePlayPause = { playerViewModel.playerConnection.togglePlayPause() },
+                    onPrevious = { playerViewModel.playerConnection.seekToPrevious() },
+                    onNext = { playerViewModel.playerConnection.seekToNext() },
+                    onClose = { showBenDanceMode = false }
+                )
+            }
+
+            // Ben Animated On-Screen Keyboard during SEARCH_TYPING
+            AnimatedVisibility(
+                visible = benKeyboardVisible,
+                enter = slideInVertically(CadenceMotion.sheetEnter()) { it } + fadeIn(CadenceMotion.emphasized(200)),
+                exit = slideOutVertically(CadenceMotion.sheetExit()) { it } + fadeOut(CadenceMotion.sheetExit()),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+            ) {
+                BenAnimatedKeyboardOverlay(
+                    highlightedKey = benHighlightedKey,
+                    accentColor = MaterialTheme.colorScheme.primary,
+                    typedPreview = benTypingQuery.orEmpty(),
+                    onPositioned = { keyboardBoundsInRoot = it }
+                )
+            }
+
+            // Search click ripple feedback ring
+            if (benClickRippleProgress in 0f..1f) {
+                val rippleCenter = benClickRippleLocal
+                val rippleFraction = benClickRippleProgress
+                val rippleAccent = MaterialTheme.colorScheme.primary
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val radius = (14.dp.toPx() + 34.dp.toPx() * rippleFraction)
+                    drawCircle(
+                        color = rippleAccent.copy(alpha = (1f - rippleFraction) * 0.85f),
+                        radius = radius,
+                        center = rippleCenter,
+                        style = Stroke(width = 2.5.dp.toPx())
+                    )
+                }
+            }
+
+            // 60fps floating Ben Mascot overlay during Search-and-Play sequence
+            if (benStageMode != BenStageMode.DOCKED && benStageMode != BenStageMode.SEARCH_FLASH) {
+                BenFloatingOverlay(
+                    positionProvider = { benPosLocal },
+                    accentColor = MaterialTheme.colorScheme.primary,
+                    isPlaying = isAudioActivelyPlaying,
+                    audioMetricsSampler = audioMetricsSampler,
+                    mood = mascotMood,
+                    happyBurstKey = benOverlayBurstSeq,
+                    walkSpeed = benWalkSpeed,
+                    walkFacingX = benWalkFacingX,
+                    overrideLookOffset = benOverrideLook
+                )
+            }
+
+            // White transition flash overlay returning cleanly back to Home with new song
+            if (benFlashAlpha > 0.005f) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer { alpha = benFlashAlpha }
+                        .background(Color.White)
+                )
+            }
+        }
         }
         }
     }
 }
 
 @Composable
-private fun FloatingSlimDock(
+private fun CadenceTopHeader(
+    eyebrow: String,
+    title: String,
+    showInlineNavIcons: Boolean,
     currentDestination: NavDestination?,
-    onNavigate: (Any) -> Unit,
-    onOpenMenu: () -> Unit
+    isPlaying: Boolean,
+    onSearchIconPositioned: (Offset) -> Unit,
+    onNavigate: (Any) -> Unit
 ) {
-    val slimTheme = LocalSlimTheme.current
-    val accent = MaterialTheme.colorScheme.primary
-    val glassBg = lerp(DockGlassSurface, slimTheme.ambientColor, if (slimTheme.pureAmoled) 0.03f else 0.08f)
-
-    Box(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        contentAlignment = Alignment.Center
+            .statusBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 10.dp)
+            .graphicsLayer { clip = false },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Row(
+        Column(
             modifier = Modifier
-                .widthIn(max = 460.dp)
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(24.dp))
-                .background(glassBg)
-                .border(1.dp, HairlineBorder, RoundedCornerShape(24.dp))
-                .padding(horizontal = 8.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically
+                .weight(1f)
+                .padding(end = 10.dp)
         ) {
-            topLevelDestinations.forEach { dest ->
-                val selected = when (dest.route) {
-                    HomeRoute -> currentDestination?.hasRoute<HomeRoute>() == true
-                    DiscoverRoute -> currentDestination?.hasRoute<DiscoverRoute>() == true
-                    LibraryRoute -> currentDestination?.hasRoute<LibraryRoute>() == true
-                    SearchRoute -> currentDestination?.hasRoute<SearchRoute>() == true
-                    else -> false
+            Text(
+                text = eyebrow,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = title,
+                style = MaterialTheme.typography.headlineLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        Row(
+            modifier = Modifier.graphicsLayer { clip = false },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            if (showInlineNavIcons) {
+                headerNavDestinations.forEach { dest ->
+                    val selected = when (dest.route) {
+                        HomeRoute -> currentDestination == null || currentDestination.hasRoute<HomeRoute>()
+                        SearchRoute -> currentDestination?.hasRoute<SearchRoute>() == true
+                        LibraryRoute -> currentDestination?.hasRoute<LibraryRoute>() == true
+                        SettingsRoute -> currentDestination?.hasRoute<SettingsRoute>() == true
+                        else -> false
+                    }
+                    TopHeaderNavButton(
+                        icon = if (selected) dest.selectedIcon else dest.unselectedIcon,
+                        contentDescription = dest.label,
+                        selected = selected,
+                        onClick = { onNavigate(dest.route) },
+                        modifier = Modifier
+                            .testTag(dest.testTag)
+                            .then(
+                                if (dest.route == SearchRoute) {
+                                    Modifier.onGloballyPositioned { coords ->
+                                        onSearchIconPositioned(coords.boundsInRoot().center)
+                                    }
+                                } else {
+                                    Modifier
+                                }
+                            )
+                    )
                 }
-                DockItem(
-                    label = dest.label,
-                    icon = if (selected) dest.selectedIcon else dest.unselectedIcon,
-                    selected = selected,
-                    accentColor = accent,
-                    onClick = { onNavigate(dest.route) },
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag(dest.testTag)
-                )
             }
 
-            DockItem(
-                label = "Menu",
-                icon = Icons.Outlined.Tune,
-                selected = false,
-                accentColor = accent,
-                onClick = onOpenMenu,
-                modifier = Modifier
-                    .weight(1f)
-                    .testTag("nav_menu")
+            // Ben permanently anchored directly inside the Stitch top-right dot slot
+            BenTopRightBadge(
+                size = 26.dp,
+                accentColor = MaterialTheme.colorScheme.primary,
+                isPlaying = isPlaying,
+                reportHomeAnchor = true
             )
         }
     }
 }
 
 @Composable
-private fun DockItem(
-    label: String,
+private fun TopHeaderNavButton(
     icon: ImageVector,
+    contentDescription: String,
     selected: Boolean,
-    accentColor: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val pillBg by animateColorAsState(
-        targetValue = if (selected) accentColor.copy(alpha = 0.18f) else Color.Transparent,
-        animationSpec = tween(160),
-        label = "dock_bg"
+    val interactionSource = remember { MutableInteractionSource() }
+    val bg by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
+        animationSpec = CadenceMotion.emphasized(200),
+        label = "header_nav_bg"
     )
-    val tint by animateColorAsState(
-        targetValue = if (selected) accentColor else MaterialTheme.colorScheme.onSurfaceVariant,
-        animationSpec = tween(160),
-        label = "dock_tint"
+    val fg by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
+        animationSpec = CadenceMotion.emphasized(200),
+        label = "header_nav_fg"
     )
 
-    Column(
+    Box(
         modifier = modifier
-            .clip(RoundedCornerShape(18.dp))
-            .background(pillBg)
-            .clickable(onClick = onClick)
-            .padding(vertical = 7.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(2.dp)
+            .size(40.dp)
+            .tactilePress(interactionSource)
+            .clip(RoundedCornerShape(16.dp))
+            .background(bg)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Button,
+                onClickLabel = contentDescription,
+                onClick = onClick
+            ),
+        contentAlignment = Alignment.Center
     ) {
         Icon(
             imageVector = icon,
-            contentDescription = label,
-            tint = tint,
-            modifier = Modifier.size(21.dp)
-        )
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-            color = tint
+            contentDescription = contentDescription,
+            tint = fg,
+            modifier = Modifier.size(20.dp)
         )
     }
 }
@@ -996,7 +1457,8 @@ private fun QuickMenuRow(
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Medium
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface
             )
             Text(
                 text = subtitle,
@@ -1004,5 +1466,263 @@ private fun QuickMenuRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
+    }
+}
+
+@Composable
+private fun BenFloatingOverlay(
+    positionProvider: () -> Offset,
+    accentColor: Color,
+    isPlaying: Boolean,
+    audioMetricsSampler: () -> AudioReactiveMetrics,
+    mood: MascotMood,
+    happyBurstKey: Int,
+    walkSpeed: Float,
+    walkFacingX: Float,
+    overrideLookOffset: Offset?
+) {
+    val sizeDp = 42.dp
+    val halfPx = with(LocalDensity.current) { (sizeDp * 0.5f).toPx() }
+    Box(
+        modifier = Modifier.graphicsLayer {
+            val p = positionProvider()
+            translationX = p.x - halfPx
+            translationY = p.y - halfPx
+            clip = false
+        }
+    ) {
+        BenMascotCanvas(
+            size = sizeDp,
+            accentColor = accentColor,
+            isPlaying = isPlaying,
+            audioMetricsSampler = audioMetricsSampler,
+            mood = mood,
+            happyBurstKey = happyBurstKey,
+            walkSpeed = walkSpeed,
+            walkFacingX = walkFacingX,
+            overrideLookOffset = overrideLookOffset
+        )
+    }
+}
+
+private val BEN_KB_ROW_1 = listOf("Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P")
+private val BEN_KB_ROW_2 = listOf("A", "S", "D", "F", "G", "H", "J", "K", "L")
+private val BEN_KB_ROW_3 = listOf("Z", "X", "C", "V", "B", "N", "M")
+
+private fun benKeyTokenForChar(ch: Char): String = when {
+    ch == ' ' -> "SPACE"
+    ch.isDigit() -> "123"
+    ch.uppercaseChar().toString() in BEN_KB_ROW_1 ||
+        ch.uppercaseChar().toString() in BEN_KB_ROW_2 ||
+        ch.uppercaseChar().toString() in BEN_KB_ROW_3 -> ch.uppercaseChar().toString()
+    else -> "SPACE"
+}
+
+private fun benKeyXFraction(token: String): Float {
+    val r1 = BEN_KB_ROW_1.indexOf(token)
+    if (r1 >= 0) return (r1 + 0.5f) / BEN_KB_ROW_1.size
+    val r2 = BEN_KB_ROW_2.indexOf(token)
+    if (r2 >= 0) return 0.05f + (r2 + 0.5f) / (BEN_KB_ROW_2.size + 1f)
+    val r3 = BEN_KB_ROW_3.indexOf(token)
+    if (r3 >= 0) return 0.14f + (r3 + 0.5f) / (BEN_KB_ROW_3.size + 3f)
+    return when (token) {
+        "123" -> 0.10f
+        "ENTER" -> 0.88f
+        else -> 0.50f
+    }
+}
+
+@Composable
+private fun BenAnimatedKeyboardOverlay(
+    highlightedKey: String?,
+    accentColor: Color,
+    typedPreview: String,
+    onPositioned: (Rect) -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp)
+            .navigationBarsPadding()
+            .padding(bottom = 6.dp)
+            .onGloballyPositioned { onPositioned(it.boundsInRoot()) }
+            .clip(RoundedCornerShape(22.dp))
+            .background(Color(0xF511141C))
+            .border(1.dp, accentColor.copy(alpha = 0.35f), RoundedCornerShape(22.dp))
+            .padding(horizontal = 8.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "BEN SEARCH",
+                style = MaterialTheme.typography.labelSmall,
+                color = accentColor,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.8.sp
+            )
+            Text(
+                text = if (typedPreview.isBlank()) "Choosing a track..." else "\"$typedPreview\"",
+                style = MaterialTheme.typography.labelSmall,
+                color = Color.White.copy(alpha = 0.82f),
+                maxLines = 1
+            )
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            BEN_KB_ROW_1.forEach { key ->
+                BenKeyboardKey(
+                    label = key,
+                    isHighlighted = highlightedKey == key,
+                    accentColor = accentColor,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            BEN_KB_ROW_2.forEach { key ->
+                BenKeyboardKey(
+                    label = key,
+                    isHighlighted = highlightedKey == key,
+                    accentColor = accentColor,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Spacer(modifier = Modifier.weight(1.1f))
+            BEN_KB_ROW_3.forEach { key ->
+                BenKeyboardKey(
+                    label = key,
+                    isHighlighted = highlightedKey == key,
+                    accentColor = accentColor,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .weight(1.4f)
+                    .height(38.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color.White.copy(alpha = 0.12f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Outlined.Backspace,
+                    contentDescription = null,
+                    tint = Color.White.copy(alpha = 0.8f),
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            BenKeyboardKey(
+                label = "123",
+                isHighlighted = highlightedKey == "123",
+                accentColor = accentColor,
+                modifier = Modifier.weight(1.3f)
+            )
+            BenKeyboardKey(
+                label = "SPACE",
+                isHighlighted = highlightedKey == "SPACE",
+                accentColor = accentColor,
+                modifier = Modifier.weight(4.4f)
+            )
+            val enterLit = highlightedKey == "ENTER"
+            val enterScale by animateFloatAsState(
+                targetValue = if (enterLit) 1.07f else 1f,
+                animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessHigh),
+                label = "enter_scale"
+            )
+            Box(
+                modifier = Modifier
+                    .weight(1.8f)
+                    .height(38.dp)
+                    .graphicsLayer {
+                        scaleX = enterScale
+                        scaleY = enterScale
+                    }
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(if (enterLit) accentColor else accentColor.copy(alpha = 0.28f))
+                    .border(
+                        1.dp,
+                        if (enterLit) Color.White else accentColor.copy(alpha = 0.7f),
+                        RoundedCornerShape(10.dp)
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.KeyboardReturn,
+                    contentDescription = "Enter",
+                    tint = if (enterLit) Color.Black else Color.White,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun BenKeyboardKey(
+    label: String,
+    isHighlighted: Boolean,
+    accentColor: Color,
+    modifier: Modifier = Modifier
+) {
+    val scale by animateFloatAsState(
+        targetValue = if (isHighlighted) 1.12f else 1f,
+        animationSpec = spring(dampingRatio = 0.70f, stiffness = Spring.StiffnessHigh),
+        label = "key_scale_$label"
+    )
+    val bgColor = if (isHighlighted) accentColor else Color.White.copy(alpha = 0.11f)
+    val textColor = if (isHighlighted) Color.Black else Color.White
+
+    Box(
+        modifier = modifier
+            .height(38.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clip(RoundedCornerShape(8.dp))
+            .background(bgColor)
+            .border(
+                1.dp,
+                if (isHighlighted) Color.White.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.08f),
+                RoundedCornerShape(8.dp)
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            fontSize = if (label.length > 2) 11.sp else 14.sp,
+            fontWeight = if (isHighlighted) FontWeight.Bold else FontWeight.Medium,
+            color = textColor,
+            maxLines = 1
+        )
     }
 }

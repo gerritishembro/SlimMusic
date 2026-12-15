@@ -77,6 +77,9 @@ class SettingsViewModel @Inject constructor(
     val crossSourceFallback: StateFlow<Boolean> = dataStoreManager.crossSourceFallback
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), true)
 
+    val preventKilling: StateFlow<Boolean> = dataStoreManager.preventKilling
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), true)
+
     val sleepTimerRemainingMs: StateFlow<Long?> = playerConnection.sleepTimerRemainingMs
     val audioSessionId: StateFlow<Int> = playerConnection.audioSessionId
 
@@ -233,6 +236,10 @@ class SettingsViewModel @Inject constructor(
 
     fun setCrossSourceFallback(enabled: Boolean) {
         viewModelScope.launch { dataStoreManager.setCrossSourceFallback(enabled) }
+    }
+
+    fun setPreventKilling(enabled: Boolean) {
+        viewModelScope.launch { dataStoreManager.setPreventKilling(enabled) }
     }
 
     fun clearCache() {

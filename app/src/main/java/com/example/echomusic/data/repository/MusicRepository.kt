@@ -249,21 +249,19 @@ class MusicRepository @Inject constructor(
                 .filterNot { it.id in dislikedIds || normalizeArtistKey(it.artist) in blockedArtists }
                 .map { mergeLocalFlags(it) }
             val finalForYou = if (rawTasteSongs.isNotEmpty()) {
-                rawTasteSongs.map { mergeLocalFlags(it) }
+                rawTasteSongs
+                    .filterNot { it.isVideo }
+                    .map { mergeLocalFlags(it) }
             } else if (cloudSyncRepository.isSignedIn) {
-                filteredQuickPicks.take(8)
+                filteredQuickPicks
+                    .filterNot { it.isVideo }
+                    .take(8)
             } else {
                 emptyList()
             }
-            val tasteLabel = when {
-                topArtists.isNotEmpty() -> "Based on ${topArtists.take(2).joinToString(" & ")}"
-                seedSongs.isNotEmpty() -> "Inspired by your library & likes"
-                cloudSyncRepository.isSignedIn -> "Curated for your account"
-                else -> ""
-            }
             val finalFeed = feed.copy(
                 forYouSongs = finalForYou,
-                tasteReason = tasteLabel,
+                tasteReason = "",
                 quickPicks = filteredQuickPicks
             )
             diskCache.putHomeFeed(mood, finalFeed)
@@ -538,14 +536,88 @@ class MusicRepository @Inject constructor(
         }
     }
 
-    suspend fun pickRandomRecommendedSong(): Song? {
-        val smartPool = getSmartRandomDiscovery(limit = 16).getOrNull().orEmpty()
-        if (smartPool.isNotEmpty()) return smartPool.random()
+    suspend fun pickRandomRecommendedSong(excludeId: String? = null): Song? = coroutineScope {
+        val dislikedIds = songDao.getDislikedSongIds().toSet()
+        val blockedArtists = artistAffinityDao.getBlockedArtistKeys().toSet()
+        val likedSongs = songDao.observeLikedSongs().first()
+            .map { it.toDomain() }
+            .filter {
+                !it.isVideo &&
+                    !it.disliked &&
+                    it.id != excludeId &&
+                    it.id !in dislikedIds &&
+                    normalizeArtistKey(it.artist) !in blockedArtists
+            }
+        val seedSongs = songDao.getTasteSeedSongs(35)
+            .map { it.toDomain() }
+            .filter {
+                !it.isVideo &&
+                    !it.disliked &&
+                    it.id != excludeId &&
+                    it.id !in dislikedIds &&
+                    normalizeArtistKey(it.artist) !in blockedArtists
+            }
+        val positiveArtists = artistAffinityDao.getTopPositiveArtists(6)
+            .filterNot { normalizeArtistKey(it) in blockedArtists }
+        val seedArtists = (positiveArtists + (likedSongs + seedSongs).map { it.artist.trim() })
+            .filter {
+                it.isNotBlank() &&
+                    !it.equals("Unknown Artist", ignoreCase = true) &&
+                    !it.equals("Independent Artist", ignoreCase = true) &&
+                    normalizeArtistKey(it) !in blockedArtists
+            }
+            .distinct()
+            .take(5)
+
+        val tasteRelated = if (likedSongs.isNotEmpty() || seedSongs.isNotEmpty() || seedArtists.isNotEmpty()) {
+            val anchor = (likedSongs + seedSongs).randomOrNull()
+            val relatedDeferred = async {
+                if (anchor != null && !anchor.id.startsWith("local_")) {
+                    getRelatedSongs(anchor.id).getOrNull().orEmpty()
+                } else emptyList()
+            }
+            val tasteDeferred = async {
+                sourceProvider.getTasteRecommendations(
+                    seedArtists = seedArtists,
+                    seedSongs = (likedSongs + seedSongs).distinctBy { it.id }.take(15),
+                    excludeIds = dislikedIds + setOfNotNull(excludeId)
+                ).getOrNull().orEmpty()
+            }
+            (tasteDeferred.await() + relatedDeferred.await())
+                .filter {
+                    !it.isVideo &&
+                        it.id != excludeId &&
+                        it.id !in dislikedIds &&
+                        normalizeArtistKey(it.artist) !in blockedArtists
+                }
+                .distinctBy { it.id }
+                .map { mergeLocalFlags(it) }
+        } else {
+            emptyList()
+        }
+
+        // Strongly favor tracks aligned with the user's likes & taste matches (no unrelated random genres)
+        val combinedPool = buildList {
+            if (tasteRelated.isNotEmpty()) addAll(tasteRelated.shuffled().take(10))
+            if (likedSongs.isNotEmpty()) addAll(likedSongs.shuffled().take(8))
+            if (seedSongs.isNotEmpty()) addAll(seedSongs.shuffled().take(6))
+        }.distinctBy { it.id }
+
+        if (combinedPool.isNotEmpty()) {
+            return@coroutineScope combinedPool.random()
+        }
+
         val feed = getHomeFeed(null).getOrNull()
         val candidates = (feed?.forYouSongs.orEmpty() + feed?.quickPicks.orEmpty())
             .distinctBy { it.id }
-            .filterNot { it.isVideo }
-        return candidates.randomOrNull()
+            .filter {
+                !it.isVideo &&
+                    !it.disliked &&
+                    it.id != excludeId &&
+                    it.id !in dislikedIds &&
+                    normalizeArtistKey(it.artist) !in blockedArtists
+            }
+        candidates.randomOrNull()
     }
 
     suspend fun resolveStream(
@@ -667,6 +739,10 @@ class MusicRepository @Inject constructor(
         cacheSongMetadata(song)
         val clearedLocal = if (song.sourceType == com.example.echomusic.domain.model.SourceType.LOCAL) song.localUri else null
         songDao.setDownloadedWithUri(song.id, downloaded = false, progress = 0f, localUri = clearedLocal)
+    }
+
+    suspend fun resetIncompleteDownloadProgress() {
+        songDao.resetIncompleteDownloadProgress()
     }
 
     suspend fun createPlaylist(name: String, initialSongs: List<Song> = emptyList()): Result<Playlist> {

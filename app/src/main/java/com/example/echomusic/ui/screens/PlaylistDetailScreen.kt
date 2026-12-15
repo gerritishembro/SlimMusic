@@ -1,5 +1,10 @@
 package com.example.echomusic.ui.screens
 
+import android.net.Uri
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -16,8 +21,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -30,6 +36,7 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Pause
+import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Shuffle
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -41,6 +48,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -50,22 +58,24 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.example.echomusic.ui.components.tactileClickable
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.echomusic.domain.model.Song
 import com.example.echomusic.domain.model.SourceType
 import com.example.echomusic.domain.model.UiState
 import com.example.echomusic.service.BatchDownloadSummary
+import com.example.echomusic.service.TrackDownloadStatus
 import com.example.echomusic.ui.components.ArtworkImage
 import com.example.echomusic.ui.components.FlatOutlinedButton
 import com.example.echomusic.ui.components.FlatSolidButton
@@ -75,9 +85,15 @@ import com.example.echomusic.ui.components.SlimLineProgressBar
 import com.example.echomusic.ui.components.SongListItem
 import com.example.echomusic.ui.components.TransparentIconButton
 import com.example.echomusic.ui.components.rememberAppHaptics
+import com.example.echomusic.ui.components.rememberScrollTickHaptics
+import com.example.echomusic.ui.components.tactileClickable
 import com.example.echomusic.ui.theme.HairlineBorder
 import com.example.echomusic.ui.viewmodel.PlaylistDetailViewModel
 import com.example.echomusic.ui.viewmodel.RemoteCollectionViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -94,10 +110,17 @@ fun PlaylistDetailScreen(
     onToggleDownload: (Song) -> Unit,
     viewModel: PlaylistDetailViewModel = hiltViewModel()
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val haptics = rememberAppHaptics()
+    val listState = rememberLazyListState()
+    rememberScrollTickHaptics(listState)
+
     val playlist by viewModel.playlist.collectAsStateWithLifecycle()
     val songs by viewModel.songs.collectAsStateWithLifecycle()
     val batchSummary by viewModel.batchDownloadSummary.collectAsStateWithLifecycle()
+    val downloadTrackStates by viewModel.downloadTrackStates.collectAsStateWithLifecycle()
+
     var showRenameDialog by remember { mutableStateOf(false) }
     var renameText by remember(playlist?.name) { mutableStateOf(playlist?.name.orEmpty()) }
     var showCoverDialog by remember { mutableStateOf(false) }
@@ -105,10 +128,46 @@ fun PlaylistDetailScreen(
     var showDeleteDialog by remember { mutableStateOf(false) }
     var overflowMenuExpanded by remember { mutableStateOf(false) }
 
+    val photoPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { pickedUri ->
+        if (pickedUri != null) {
+            scope.launch {
+                val savedUri = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val dir = File(context.filesDir, "playlist_covers").apply { mkdirs() }
+                        val destFile = File(dir, "cover_${viewModel.playlistId}_${System.currentTimeMillis()}.jpg")
+                        context.contentResolver.openInputStream(pickedUri)?.use { input ->
+                            destFile.outputStream().use { output ->
+                                input.copyTo(output)
+                            }
+                        }
+                        if (destFile.exists() && destFile.length() > 0L) {
+                            Uri.fromFile(destFile).toString()
+                        } else null
+                    }.getOrNull()
+                }
+                if (!savedUri.isNullOrBlank()) {
+                    haptics.confirm()
+                    coverUrlInput = savedUri
+                    viewModel.updateArtwork(savedUri)
+                    showCoverDialog = false
+                } else {
+                    Toast.makeText(context, "Could not load selected image", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+
     val streamSongs = songs.filter { it.sourceType == SourceType.STREAM }
-    val allDownloaded = streamSongs.isNotEmpty() && streamSongs.all { it.downloaded }
-    val isDownloadingAny = (batchSummary?.hasWorkRemaining == true) ||
-        streamSongs.any { !it.downloaded && it.downloadProgress > 0f }
+    val pendingDownloadCount = streamSongs.count { !it.downloaded }
+    val allDownloaded = streamSongs.isNotEmpty() && pendingDownloadCount == 0
+    val hasActivePlaylistWork = streamSongs.any { song ->
+        val st = downloadTrackStates[song.id]?.status
+        st == TrackDownloadStatus.QUEUED ||
+            st == TrackDownloadStatus.DOWNLOADING ||
+            st == TrackDownloadStatus.PAUSED
+    }
 
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(
@@ -118,32 +177,30 @@ fun PlaylistDetailScreen(
                 .testTag("playlist_detail_screen")
         ) {
             TopAppBar(
-                title = { Text(playlist?.name ?: "Playlist", style = MaterialTheme.typography.titleLarge) },
+                title = {
+                    Text(
+                        playlist?.name ?: "Playlist",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                },
                 navigationIcon = {
                     HapticIconButton(
                         onClick = onBack,
+                        contentColor = MaterialTheme.colorScheme.onBackground,
                         modifier = Modifier.minimumInteractiveComponentSize()
                     ) {
                         Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
                     }
                 },
                 actions = {
-                    HapticIconButton(
-                        onClick = { showCoverDialog = true },
-                        modifier = Modifier.minimumInteractiveComponentSize()
-                    ) {
-                        Icon(Icons.Outlined.Image, contentDescription = "Change cover")
-                    }
-                    HapticIconButton(
-                        onClick = { showRenameDialog = true },
-                        modifier = Modifier.minimumInteractiveComponentSize()
-                    ) {
-                        Icon(Icons.Outlined.Edit, contentDescription = "Rename playlist")
-                    }
                     Box {
                         HapticIconButton(
                             onClick = { overflowMenuExpanded = true },
-                            modifier = Modifier.minimumInteractiveComponentSize()
+                            contentColor = MaterialTheme.colorScheme.onBackground,
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("playlist_overflow_menu_button")
                         ) {
                             Icon(Icons.Outlined.MoreVert, contentDescription = "More options")
                         }
@@ -152,25 +209,125 @@ fun PlaylistDetailScreen(
                             onDismissRequest = { overflowMenuExpanded = false },
                             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
                         ) {
+                            if (streamSongs.isNotEmpty()) {
+                                when {
+                                    allDownloaded -> {
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                    "All Tracks Downloaded",
+                                                    color = MaterialTheme.colorScheme.primary
+                                                )
+                                            },
+                                            leadingIcon = {
+                                                Icon(
+                                                    Icons.Outlined.CheckCircle,
+                                                    contentDescription = null,
+                                                    tint = MaterialTheme.colorScheme.primary
+                                                )
+                                            },
+                                            enabled = false,
+                                            onClick = { overflowMenuExpanded = false }
+                                        )
+                                    }
+                                    hasActivePlaylistWork -> {
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                    "Cancel Playlist Download",
+                                                    color = MaterialTheme.colorScheme.onSurface
+                                                )
+                                            },
+                                            leadingIcon = {
+                                                Icon(
+                                                    Icons.Outlined.Close,
+                                                    contentDescription = null,
+                                                    tint = MaterialTheme.colorScheme.onSurface
+                                                )
+                                            },
+                                            onClick = {
+                                                overflowMenuExpanded = false
+                                                haptics.tap()
+                                                viewModel.cancelAllDownloads()
+                                            }
+                                        )
+                                    }
+                                    else -> {
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                    "Download Playlist ($pendingDownloadCount)",
+                                                    color = MaterialTheme.colorScheme.onSurface
+                                                )
+                                            },
+                                            leadingIcon = {
+                                                Icon(
+                                                    Icons.Outlined.Download,
+                                                    contentDescription = null,
+                                                    tint = MaterialTheme.colorScheme.onSurface
+                                                )
+                                            },
+                                            onClick = {
+                                                overflowMenuExpanded = false
+                                                haptics.confirm()
+                                                viewModel.downloadAll()
+                                            }
+                                        )
+                                    }
+                                }
+                            }
                             DropdownMenuItem(
-                                text = { Text("Change Cover Artwork") },
-                                leadingIcon = { Icon(Icons.Outlined.Image, contentDescription = null) },
+                                text = {
+                                    Text(
+                                        "Change Cover Artwork",
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        Icons.Outlined.Image,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurface
+                                    )
+                                },
                                 onClick = {
                                     overflowMenuExpanded = false
                                     showCoverDialog = true
                                 }
                             )
                             DropdownMenuItem(
-                                text = { Text("Rename Playlist") },
-                                leadingIcon = { Icon(Icons.Outlined.Edit, contentDescription = null) },
+                                text = {
+                                    Text(
+                                        "Rename Playlist",
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        Icons.Outlined.Edit,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurface
+                                    )
+                                },
                                 onClick = {
                                     overflowMenuExpanded = false
                                     showRenameDialog = true
                                 }
                             )
                             DropdownMenuItem(
-                                text = { Text("Delete Playlist", color = MaterialTheme.colorScheme.error) },
-                                leadingIcon = { Icon(Icons.Outlined.DeleteOutline, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+                                text = {
+                                    Text(
+                                        "Delete Playlist",
+                                        color = MaterialTheme.colorScheme.error
+                                    )
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        Icons.Outlined.DeleteOutline,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.error
+                                    )
+                                },
                                 onClick = {
                                     overflowMenuExpanded = false
                                     showDeleteDialog = true
@@ -180,12 +337,14 @@ fun PlaylistDetailScreen(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
+                    containerColor = MaterialTheme.colorScheme.background,
+                    titleContentColor = MaterialTheme.colorScheme.onBackground
                 )
             )
             HairlineDivider()
 
             LazyColumn(
+                state = listState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = bottomPadding + 16.dp)
             ) {
@@ -206,7 +365,8 @@ fun PlaylistDetailScreen(
                                 artworkUrl = playlist?.artworkUrl ?: songs.firstOrNull()?.artworkUrl,
                                 contentDescription = "Playlist artwork",
                                 modifier = Modifier.size(152.dp),
-                                shape = RoundedCornerShape(16.dp)
+                                shape = RoundedCornerShape(16.dp),
+                                highRes = true
                             )
                             Box(
                                 modifier = Modifier
@@ -237,7 +397,8 @@ fun PlaylistDetailScreen(
                         Spacer(Modifier.height(12.dp))
                         Text(
                             text = playlist?.name ?: "Playlist",
-                            style = MaterialTheme.typography.headlineMedium
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = MaterialTheme.colorScheme.onBackground
                         )
                         Text(
                             text = "${songs.size} tracks",
@@ -277,57 +438,20 @@ fun PlaylistDetailScreen(
                                 Text("Shuffle")
                             }
                         }
-                        if (streamSongs.isNotEmpty()) {
-                            Spacer(Modifier.height(8.dp))
-                            if (batchSummary != null && batchSummary!!.hasWorkRemaining) {
-                                BatchDownloadProgressCard(
-                                    summary = batchSummary!!,
-                                    onPauseAll = viewModel::pauseAllDownloads,
-                                    onResumeAll = viewModel::resumeAllDownloads,
-                                    onCancelAll = viewModel::cancelAllDownloads
-                                )
-                            } else {
-                                FlatOutlinedButton(
-                                    onClick = {
-                                        haptics.confirm()
-                                        viewModel.downloadAll()
-                                    },
-                                    enabled = !allDownloaded && !isDownloadingAny,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(42.dp)
-                                        .testTag("playlist_download_all_button")
-                                ) {
-                                    when {
-                                        allDownloaded -> {
-                                            Icon(
-                                                Icons.Outlined.CheckCircle,
-                                                contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.primary,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                            Spacer(Modifier.width(6.dp))
-                                            Text("All Downloaded")
-                                        }
-                                        isDownloadingAny -> {
-                                            CircularProgressIndicator(
-                                                modifier = Modifier.size(16.dp),
-                                                strokeWidth = 2.dp,
-                                                color = MaterialTheme.colorScheme.primary
-                                            )
-                                            Spacer(Modifier.width(8.dp))
-                                            Text("Downloading Playlist...")
-                                        }
-                                        else -> {
-                                            Icon(Icons.Outlined.Download, contentDescription = null, modifier = Modifier.size(18.dp))
-                                            Spacer(Modifier.width(6.dp))
-                                            Text("Download All (${streamSongs.count { !it.downloaded }})")
-                                        }
-                                    }
-                                }
-                            }
+                        if (streamSongs.isNotEmpty() &&
+                            hasActivePlaylistWork &&
+                            batchSummary != null &&
+                            batchSummary!!.hasWorkRemaining
+                        ) {
+                            Spacer(Modifier.height(10.dp))
+                            BatchDownloadProgressCard(
+                                summary = batchSummary!!,
+                                onPauseAll = viewModel::pauseAllDownloads,
+                                onResumeAll = viewModel::resumeAllDownloads,
+                                onCancelAll = viewModel::cancelAllDownloads
+                            )
                         }
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(10.dp))
                         HairlineDivider()
                     }
                 }
@@ -357,6 +481,8 @@ fun PlaylistDetailScreen(
         AlertDialog(
             onDismissRequest = { showRenameDialog = false },
             containerColor = MaterialTheme.colorScheme.surface,
+            titleContentColor = MaterialTheme.colorScheme.onSurface,
+            textContentColor = MaterialTheme.colorScheme.onSurface,
             title = { Text("Rename playlist") },
             text = {
                 OutlinedTextField(
@@ -364,6 +490,13 @@ fun PlaylistDetailScreen(
                     onValueChange = { renameText = it },
                     singleLine = true,
                     shape = RoundedCornerShape(10.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                        unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+                        cursorColor = MaterialTheme.colorScheme.primary,
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
+                        unfocusedBorderColor = HairlineBorder
+                    ),
                     modifier = Modifier.fillMaxWidth()
                 )
             },
@@ -395,14 +528,37 @@ fun PlaylistDetailScreen(
         AlertDialog(
             onDismissRequest = { showCoverDialog = false },
             containerColor = MaterialTheme.colorScheme.surface,
+            titleContentColor = MaterialTheme.colorScheme.onSurface,
+            textContentColor = MaterialTheme.colorScheme.onSurface,
             title = { Text("Change Playlist Cover") },
             text = {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    FlatOutlinedButton(
+                        onClick = {
+                            haptics.tap()
+                            photoPickerLauncher.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                            )
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(42.dp)
+                            .testTag("choose_cover_gallery_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.PhotoLibrary,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text("Choose from Gallery")
+                    }
+
                     Text(
-                        text = "Enter a direct image URL or select from songs in this playlist.",
+                        text = "Or enter a direct image URL / select from songs below:",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -413,13 +569,23 @@ fun PlaylistDetailScreen(
                         placeholder = { Text("https://example.com/art.jpg") },
                         singleLine = true,
                         shape = RoundedCornerShape(10.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                            unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+                            cursorColor = MaterialTheme.colorScheme.primary,
+                            focusedBorderColor = MaterialTheme.colorScheme.primary,
+                            unfocusedBorderColor = HairlineBorder,
+                            focusedLabelColor = MaterialTheme.colorScheme.primary,
+                            unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant
+                        ),
                         modifier = Modifier.fillMaxWidth()
                     )
                     if (tracksWithArt.isNotEmpty()) {
                         Text(
-                            text = "Or choose album art from playlist:",
+                            text = "From playlist songs:",
                             style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Medium
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                         LazyRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -487,11 +653,14 @@ fun PlaylistDetailScreen(
         AlertDialog(
             onDismissRequest = { showDeleteDialog = false },
             containerColor = MaterialTheme.colorScheme.surface,
+            titleContentColor = MaterialTheme.colorScheme.error,
+            textContentColor = MaterialTheme.colorScheme.onSurface,
             title = { Text("Delete playlist?", color = MaterialTheme.colorScheme.error) },
             text = {
                 Text(
                     text = "Are you sure you want to delete \"${playlist?.name}\"? This removes the playlist from your library. Songs will stay in your library and downloads.",
-                    style = MaterialTheme.typography.bodyMedium
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface
                 )
             },
             confirmButton = {
@@ -529,8 +698,22 @@ fun RemoteCollectionScreen(
     viewModel: RemoteCollectionViewModel = hiltViewModel()
 ) {
     val haptics = rememberAppHaptics()
+    val context = LocalContext.current
     val tracksState by viewModel.tracksState.collectAsStateWithLifecycle()
     val batchSummary by viewModel.batchDownloadSummary.collectAsStateWithLifecycle()
+    val downloadTrackStates by viewModel.downloadTrackStates.collectAsStateWithLifecycle()
+    var overflowExpanded by remember { mutableStateOf(false) }
+
+    val loadedTracks = (tracksState as? UiState.Success)?.data.orEmpty()
+    val loadedStreamTracks = loadedTracks.filter { it.sourceType == SourceType.STREAM }
+    val pendingDownloadCount = loadedStreamTracks.count { !it.downloaded }
+    val allDownloaded = loadedStreamTracks.isNotEmpty() && pendingDownloadCount == 0
+    val hasActivePlaylistWork = loadedStreamTracks.any { song ->
+        val st = downloadTrackStates[song.id]?.status
+        st == TrackDownloadStatus.QUEUED ||
+            st == TrackDownloadStatus.DOWNLOADING ||
+            st == TrackDownloadStatus.PAUSED
+    }
 
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(
@@ -539,28 +722,134 @@ fun RemoteCollectionScreen(
                 .fillMaxSize()
         ) {
             TopAppBar(
-                title = { Text(viewModel.title, style = MaterialTheme.typography.titleLarge) },
+                title = {
+                    Text(
+                        viewModel.title,
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                },
                 navigationIcon = {
-                    HapticIconButton(onClick = onBack, modifier = Modifier.minimumInteractiveComponentSize()) {
+                    HapticIconButton(
+                        onClick = onBack,
+                        contentColor = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.minimumInteractiveComponentSize()
+                    ) {
                         Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
                     }
                 },
                 actions = {
-                    val tracks = (tracksState as? UiState.Success)?.data.orEmpty()
-                    if (tracks.isNotEmpty()) {
-                        HapticIconButton(
-                            onClick = { viewModel.saveAsLocalPlaylist(tracks) },
-                            modifier = Modifier.minimumInteractiveComponentSize()
-                        ) {
-                            Icon(
-                                Icons.AutoMirrored.Outlined.PlaylistAdd,
-                                contentDescription = "Save collection to library"
-                            )
+                    if (loadedTracks.isNotEmpty()) {
+                        Box {
+                            HapticIconButton(
+                                onClick = { overflowExpanded = true },
+                                contentColor = MaterialTheme.colorScheme.onBackground,
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("remote_overflow_menu_button")
+                            ) {
+                                Icon(Icons.Outlined.MoreVert, contentDescription = "More options")
+                            }
+                            DropdownMenu(
+                                expanded = overflowExpanded,
+                                onDismissRequest = { overflowExpanded = false },
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                            ) {
+                                if (loadedStreamTracks.isNotEmpty()) {
+                                    when {
+                                        allDownloaded -> {
+                                            DropdownMenuItem(
+                                                text = {
+                                                    Text(
+                                                        "All Tracks Downloaded",
+                                                        color = MaterialTheme.colorScheme.primary
+                                                    )
+                                                },
+                                                leadingIcon = {
+                                                    Icon(
+                                                        Icons.Outlined.CheckCircle,
+                                                        contentDescription = null,
+                                                        tint = MaterialTheme.colorScheme.primary
+                                                    )
+                                                },
+                                                enabled = false,
+                                                onClick = { overflowExpanded = false }
+                                            )
+                                        }
+                                        hasActivePlaylistWork -> {
+                                            DropdownMenuItem(
+                                                text = {
+                                                    Text(
+                                                        "Cancel Playlist Download",
+                                                        color = MaterialTheme.colorScheme.onSurface
+                                                    )
+                                                },
+                                                leadingIcon = {
+                                                    Icon(
+                                                        Icons.Outlined.Close,
+                                                        contentDescription = null,
+                                                        tint = MaterialTheme.colorScheme.onSurface
+                                                    )
+                                                },
+                                                onClick = {
+                                                    overflowExpanded = false
+                                                    haptics.tap()
+                                                    viewModel.cancelAllDownloads()
+                                                }
+                                            )
+                                        }
+                                        else -> {
+                                            DropdownMenuItem(
+                                                text = {
+                                                    Text(
+                                                        "Download Playlist ($pendingDownloadCount)",
+                                                        color = MaterialTheme.colorScheme.onSurface
+                                                    )
+                                                },
+                                                leadingIcon = {
+                                                    Icon(
+                                                        Icons.Outlined.Download,
+                                                        contentDescription = null,
+                                                        tint = MaterialTheme.colorScheme.onSurface
+                                                    )
+                                                },
+                                                onClick = {
+                                                    overflowExpanded = false
+                                                    haptics.confirm()
+                                                    viewModel.downloadAll()
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            "Save to Library",
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                    },
+                                    leadingIcon = {
+                                        Icon(
+                                            Icons.AutoMirrored.Outlined.PlaylistAdd,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSurface
+                                        )
+                                    },
+                                    onClick = {
+                                        overflowExpanded = false
+                                        haptics.confirm()
+                                        viewModel.saveAsLocalPlaylist(loadedTracks)
+                                        Toast.makeText(context, "Saved \"${viewModel.title}\" to Library", Toast.LENGTH_SHORT).show()
+                                    }
+                                )
+                            }
                         }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
+                    containerColor = MaterialTheme.colorScheme.background,
+                    titleContentColor = MaterialTheme.colorScheme.onBackground
                 )
             )
             HairlineDivider()
@@ -585,12 +874,11 @@ fun RemoteCollectionScreen(
                 }
                 is UiState.Success -> {
                     val songs = state.data
-                    val streamSongs = songs.filter { it.sourceType == SourceType.STREAM }
-                    val allDownloaded = streamSongs.isNotEmpty() && streamSongs.all { it.downloaded }
-                    val isDownloadingAny = (batchSummary?.hasWorkRemaining == true) ||
-                        streamSongs.any { !it.downloaded && it.downloadProgress > 0f }
+                    val listState = rememberLazyListState()
+                    rememberScrollTickHaptics(listState)
 
                     LazyColumn(
+                        state = listState,
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(bottom = bottomPadding + 16.dp)
                     ) {
@@ -624,61 +912,22 @@ fun RemoteCollectionScreen(
                                             Text("Shuffle")
                                         }
                                     }
-                                    if (streamSongs.isNotEmpty()) {
-                                        if (batchSummary != null && batchSummary!!.hasWorkRemaining) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .padding(horizontal = 16.dp)
-                                                    .padding(bottom = 12.dp)
-                                            ) {
-                                                BatchDownloadProgressCard(
-                                                    summary = batchSummary!!,
-                                                    onPauseAll = viewModel::pauseAllDownloads,
-                                                    onResumeAll = viewModel::resumeAllDownloads,
-                                                    onCancelAll = viewModel::cancelAllDownloads
-                                                )
-                                            }
-                                        } else {
-                                            FlatOutlinedButton(
-                                                onClick = {
-                                                    haptics.confirm()
-                                                    viewModel.downloadAll()
-                                                },
-                                                enabled = !allDownloaded && !isDownloadingAny,
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(horizontal = 16.dp)
-                                                    .padding(bottom = 12.dp)
-                                                    .height(42.dp)
-                                                    .testTag("remote_download_all_button")
-                                            ) {
-                                                when {
-                                                    allDownloaded -> {
-                                                        Icon(
-                                                            Icons.Outlined.CheckCircle,
-                                                            contentDescription = null,
-                                                            tint = MaterialTheme.colorScheme.primary,
-                                                            modifier = Modifier.size(18.dp)
-                                                        )
-                                                        Spacer(Modifier.width(6.dp))
-                                                        Text("All Downloaded")
-                                                    }
-                                                    isDownloadingAny -> {
-                                                        CircularProgressIndicator(
-                                                            modifier = Modifier.size(16.dp),
-                                                            strokeWidth = 2.dp,
-                                                            color = MaterialTheme.colorScheme.primary
-                                                        )
-                                                        Spacer(Modifier.width(8.dp))
-                                                        Text("Downloading...")
-                                                    }
-                                                    else -> {
-                                                        Icon(Icons.Outlined.Download, contentDescription = null, modifier = Modifier.size(18.dp))
-                                                        Spacer(Modifier.width(6.dp))
-                                                        Text("Download All (${streamSongs.count { !it.downloaded }})")
-                                                    }
-                                                }
-                                            }
+                                    if (loadedStreamTracks.isNotEmpty() &&
+                                        hasActivePlaylistWork &&
+                                        batchSummary != null &&
+                                        batchSummary!!.hasWorkRemaining
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .padding(horizontal = 16.dp)
+                                                .padding(bottom = 12.dp)
+                                        ) {
+                                            BatchDownloadProgressCard(
+                                                summary = batchSummary!!,
+                                                onPauseAll = viewModel::pauseAllDownloads,
+                                                onResumeAll = viewModel::resumeAllDownloads,
+                                                onCancelAll = viewModel::cancelAllDownloads
+                                            )
                                         }
                                     }
                                     HairlineDivider(modifier = Modifier.padding(horizontal = 16.dp))
@@ -741,7 +990,8 @@ private fun BatchDownloadProgressCard(
                         "Downloading ${summary.completedCount}/${summary.totalCount} · $pct%"
                     },
                     style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
                     text = "${summary.activeCount} active · ${summary.queuedCount} queued",

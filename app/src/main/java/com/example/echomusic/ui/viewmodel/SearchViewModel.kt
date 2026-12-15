@@ -38,6 +38,13 @@ class SearchViewModel @Inject constructor(
     val searchHistory: StateFlow<List<String>> = musicRepository.observeSearchHistory()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
+    val quickResults: StateFlow<List<Song>> = combine(
+        musicRepository.observeRecentHistory(6),
+        musicRepository.observeLibrarySongs()
+    ) { recent, library ->
+        (recent + library).distinctBy { it.id }.filterNot { it.isVideo }.take(5)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
+
     private val rawSearchState = combine(
         _query.debounce(280L).distinctUntilChanged { old, new ->
             old.trim().equals(new.trim(), ignoreCase = true)

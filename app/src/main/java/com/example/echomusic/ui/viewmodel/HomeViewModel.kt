@@ -65,8 +65,9 @@ class HomeViewModel @Inject constructor(
                 }
                 UiState.Success(
                     state.data.copy(
-                        forYouSongs = state.data.forYouSongs.applyStatuses(),
-                        quickPicks = state.data.quickPicks.applyStatuses()
+                        tasteReason = "",
+                        forYouSongs = state.data.forYouSongs.filterNot { it.isVideo }.applyStatuses(),
+                        quickPicks = emptyList()
                     )
                 )
             }

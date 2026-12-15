@@ -4,9 +4,12 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,8 +19,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Lyrics
 import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -29,18 +32,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.echomusic.domain.model.Song
-import com.example.echomusic.ui.theme.DockGlassSurface
-import com.example.echomusic.ui.theme.HairlineBorder
-import com.example.echomusic.ui.theme.LocalSlimTheme
 import kotlinx.coroutines.flow.StateFlow
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -54,25 +52,26 @@ fun MiniPlayer(
     onTogglePlayPause: () -> Unit,
     onSkipNext: () -> Unit,
     onSkipPrevious: () -> Unit,
-    onOpenLyrics: () -> Unit,
+    onOpenLyrics: () -> Unit = {},
     onExpand: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val haptics = rememberAppHaptics()
-    val slimTheme = LocalSlimTheme.current
     val accent = MaterialTheme.colorScheme.primary
     var horizontalDragTotal by remember { mutableFloatStateOf(0f) }
     var verticalDragTotal by remember { mutableFloatStateOf(0f) }
-    val glassBg = lerp(DockGlassSurface, slimTheme.ambientColor, if (slimTheme.pureAmoled) 0.03f else 0.08f)
 
-    Column(
+    val cardShape = RoundedCornerShape(20.dp)
+    val prevShape = RoundedCornerShape(topStart = 16.dp, bottomStart = 16.dp, topEnd = 8.dp, bottomEnd = 8.dp)
+    val nextShape = RoundedCornerShape(topStart = 8.dp, bottomStart = 8.dp, topEnd = 16.dp, bottomEnd = 16.dp)
+
+    Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 4.dp)
-            .clip(RoundedCornerShape(18.dp))
-            .background(glassBg)
-            .border(1.dp, HairlineBorder, RoundedCornerShape(18.dp))
-            .slimCornerAccents(accentColor = accent, enabled = true, length = 8.dp)
+            .padding(horizontal = 16.dp, vertical = 10.dp)
+            .clip(cardShape)
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, cardShape)
             .pointerInput(song.id) {
                 detectHorizontalDragGestures(
                     onDragStart = { horizontalDragTotal = 0f },
@@ -103,54 +102,72 @@ fun MiniPlayer(
                 )
             }
             .tactileClickable(onClick = onExpand)
-            .testTag("mini_player")
+            .padding(start = 8.dp, end = 16.dp, top = 8.dp, bottom = 8.dp)
+            .testTag("mini_player"),
+        verticalAlignment = Alignment.CenterVertically
     ) {
+        ArtworkImage(
+            artworkUrl = song.artworkUrl,
+            contentDescription = "${song.title} album art",
+            modifier = Modifier.size(48.dp),
+            shape = RoundedCornerShape(8.dp),
+            highRes = false
+        )
+
+        Spacer(modifier = Modifier.width(14.dp))
+
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = song.title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                modifier = Modifier.basicMarquee()
+            )
+            Text(
+                text = song.artist,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.basicMarquee()
+            )
+        }
+
+        Spacer(modifier = Modifier.width(12.dp))
+
+        // Stitch connected 3-button transport cluster: [Prev 36x40 | Play 40x40 | Next 36x40]
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 7.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            ArtworkImage(
-                artworkUrl = song.artworkUrl,
-                contentDescription = "${song.title} album art",
-                modifier = Modifier.size(44.dp),
-                shape = RoundedCornerShape(10.dp),
-                highRes = false
-            )
-
-            Spacer(modifier = Modifier.width(10.dp))
-
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(1.dp)
-            ) {
-                Text(
-                    text = song.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    modifier = Modifier.basicMarquee()
-                )
-                Text(
-                    text = song.artist,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.basicMarquee()
-                )
-            }
-
-            TransparentIconButton(
-                onClick = onOpenLyrics,
-                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.testTag("mini_player_lyrics")
+            val prevInteraction = remember { MutableInteractionSource() }
+            Box(
+                modifier = Modifier
+                    .size(width = 36.dp, height = 40.dp)
+                    .tactilePress(prevInteraction)
+                    .clip(prevShape)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .clickable(
+                        interactionSource = prevInteraction,
+                        indication = null,
+                        role = Role.Button,
+                        onClickLabel = "Previous track"
+                    ) {
+                        haptics.tap()
+                        onSkipPrevious()
+                    }
+                    .testTag("mini_player_prev"),
+                contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = Icons.Outlined.Lyrics,
-                    contentDescription = "View lyrics",
+                    imageVector = Icons.Rounded.SkipPrevious,
+                    contentDescription = "Previous track",
+                    tint = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.size(20.dp)
                 )
             }
@@ -161,44 +178,38 @@ fun MiniPlayer(
                 size = 40.dp,
                 iconSize = 20.dp,
                 accentColor = accent,
+                shape = RoundedCornerShape(16.dp),
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
                 modifier = Modifier.testTag("mini_player_play_pause")
             )
 
-            TransparentIconButton(
-                onClick = onSkipNext,
-                contentColor = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.testTag("mini_player_next")
+            val nextInteraction = remember { MutableInteractionSource() }
+            Box(
+                modifier = Modifier
+                    .size(width = 36.dp, height = 40.dp)
+                    .tactilePress(nextInteraction)
+                    .clip(nextShape)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .clickable(
+                        interactionSource = nextInteraction,
+                        indication = null,
+                        role = Role.Button,
+                        onClickLabel = "Next track"
+                    ) {
+                        haptics.tap()
+                        onSkipNext()
+                    }
+                    .testTag("mini_player_next"),
+                contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Rounded.SkipNext,
                     contentDescription = "Next track",
-                    modifier = Modifier.size(22.dp)
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(20.dp)
                 )
             }
         }
-
-        MiniPlayerProgressSection(
-            positionFlow = positionFlow,
-            durationFlow = durationFlow,
-            accentColor = accent
-        )
     }
-}
-
-@Composable
-private fun MiniPlayerProgressSection(
-    positionFlow: StateFlow<Long>,
-    durationFlow: StateFlow<Long>,
-    accentColor: Color,
-    modifier: Modifier = Modifier
-) {
-    val positionMs by positionFlow.collectAsStateWithLifecycle()
-    val durationMs by durationFlow.collectAsStateWithLifecycle()
-    val progress = if (durationMs > 0L) (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) else 0f
-    SlimLineProgressBar(
-        progress = progress,
-        activeColor = accentColor,
-        trackColor = Color.White.copy(alpha = 0.08f),
-        modifier = modifier
-    )
 }

@@ -42,7 +42,10 @@ class PlayerViewModel @Inject constructor(
     val sharedExoPlayer: StateFlow<ExoPlayer?> = sharedPlayerHolder.exoPlayer
     val audioMetrics: StateFlow<AudioReactiveMetrics> = sharedPlayerHolder.audioMetrics
 
-    fun sampleSyncedAudioMetrics(): AudioReactiveMetrics = sharedPlayerHolder.sampleSyncedMetrics()
+    fun sampleSyncedAudioMetrics(): AudioReactiveMetrics {
+        if (!isActuallyPlaying.value || isBuffering.value) return AudioReactiveMetrics()
+        return sharedPlayerHolder.sampleSyncedMetrics()
+    }
 
     val currentSong: StateFlow<Song?> = combine(
         playerConnection.currentSong.flatMapLatest { track ->
@@ -66,6 +69,7 @@ class PlayerViewModel @Inject constructor(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), null)
 
     val isPlaying: StateFlow<Boolean> = playerConnection.isPlaying
+    val isActuallyPlaying: StateFlow<Boolean> = playerConnection.isActuallyPlaying
     val isBuffering: StateFlow<Boolean> = playerConnection.isBuffering
     val positionMs: StateFlow<Long> = playerConnection.positionMs
     val durationMs: StateFlow<Long> = playerConnection.durationMs

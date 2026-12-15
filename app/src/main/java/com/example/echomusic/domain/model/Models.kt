@@ -108,6 +108,7 @@ enum class ThemePreset(
     val secondaryHex: Long,
     val surfaceTintHex: Long
 ) {
+    BOTANICAL_SAGE("Botanical Sage", 0xFF95D4B3, 0xFFB9F3D2, 0xFF1B2921),
     MONOCHROME("Monochrome", 0xFFFFFFFF, 0xFFD4D4D8, 0xFF1C1C1E),
     IOS_BLUE("System Blue", 0xFF0A84FF, 0xFF409CFF, 0xFF1C1C1E),
     EMERALD_MINT("Emerald", 0xFF30D158, 0xFF34C759, 0xFF1C1C1E),
@@ -117,7 +118,7 @@ enum class ThemePreset(
 
     companion object {
         fun fromRaw(raw: String?): ThemePreset =
-            entries.firstOrNull { it.name.equals(raw, ignoreCase = true) } ?: MONOCHROME
+            entries.firstOrNull { it.name.equals(raw, ignoreCase = true) } ?: BOTANICAL_SAGE
     }
 }
 

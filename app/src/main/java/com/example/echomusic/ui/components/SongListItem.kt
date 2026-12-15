@@ -2,6 +2,7 @@ package com.example.echomusic.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
@@ -30,6 +32,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -48,6 +51,7 @@ import com.example.echomusic.domain.model.Song
 import com.example.echomusic.domain.model.SourceType
 import com.example.echomusic.ui.theme.HairlineBorder
 import com.example.echomusic.ui.theme.LocalSlimTheme
+import kotlinx.coroutines.delay
 
 @Composable
 fun SongListItem(
@@ -69,26 +73,36 @@ fun SongListItem(
     var downloadRequested by remember(song.id) { mutableStateOf(false) }
 
     LaunchedEffect(song.downloaded, song.downloadProgress) {
-        if (song.downloaded || song.downloadProgress > 0f || song.downloadProgress == 0f) {
+        if (song.downloaded || song.downloadProgress > 0f) {
+            downloadRequested = false
+        }
+    }
+
+    LaunchedEffect(downloadRequested) {
+        if (downloadRequested) {
+            delay(4000L)
             downloadRequested = false
         }
     }
 
     val rowBackground = if (isCurrent) {
-        MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.72f)
+        MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
     } else {
         Color.Transparent
     }
     val verticalPadding = if (slimTheme.compactRows) 5.dp else 8.dp
-    val thumbSize = if (slimTheme.compactRows) 40.dp else 46.dp
+    val thumbSize = if (slimTheme.compactRows) 42.dp else 48.dp
 
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(16.dp))
                 .background(rowBackground)
-                .tactileClickable(onClick = onClick)
+                .clickable {
+                    haptics.tap()
+                    onClick()
+                }
                 .padding(horizontal = 10.dp, vertical = verticalPadding)
                 .testTag("song_item_${song.id}"),
             verticalAlignment = Alignment.CenterVertically
@@ -96,9 +110,9 @@ fun SongListItem(
             if (isCurrent) {
                 Box(
                     modifier = Modifier
-                        .width(2.dp)
+                        .width(2.5.dp)
                         .height(thumbSize * 0.68f)
-                        .clip(RoundedCornerShape(1.dp))
+                        .clip(RoundedCornerShape(2.dp))
                         .background(MaterialTheme.colorScheme.primary)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
@@ -108,7 +122,7 @@ fun SongListItem(
                 artworkUrl = song.artworkUrl,
                 contentDescription = "${song.title} cover art",
                 modifier = Modifier.size(thumbSize),
-                shape = RoundedCornerShape(8.dp)
+                shape = RoundedCornerShape(10.dp)
             )
 
             Spacer(modifier = Modifier.width(12.dp))
@@ -174,40 +188,51 @@ fun SongListItem(
                 }
             }
 
-            // Borderless transparent like heart when liked
             if (song.liked) {
-                TransparentIconButton(
-                    onClick = onToggleLike,
-                    contentColor = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.testTag("like_button_${song.id}")
+                Box(
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .clickable {
+                            haptics.tap()
+                            onToggleLike()
+                        }
+                        .testTag("like_button_${song.id}"),
+                    contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Favorite,
                         contentDescription = "Unlike song",
+                        tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(18.dp)
                     )
                 }
             }
 
-            // Download keeps crisp loading/progress ring feedback
             if (onToggleDownload != null && song.sourceType == SourceType.STREAM) {
-                val isStarting = downloadRequested || (!song.downloaded && song.downloadProgress in 0.01f..0.08f)
-                val isDownloading = !song.downloaded && song.downloadProgress > 0.08f
-                TransparentIconButton(
-                    onClick = {
-                        if (!song.downloaded && !isStarting && !isDownloading) {
-                            downloadRequested = true
+                val isStarting = downloadRequested || (!song.downloaded && song.downloadProgress in 0.001f..0.12f)
+                val isDownloading = !song.downloaded && song.downloadProgress > 0.12f
+                Box(
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .clickable {
+                            if (!song.downloaded && !isStarting && !isDownloading) {
+                                downloadRequested = true
+                            }
+                            haptics.confirm()
+                            onToggleDownload()
                         }
-                        haptics.confirm()
-                        onToggleDownload()
-                    },
-                    contentColor = if (song.downloaded) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.testTag("download_button_${song.id}")
+                        .testTag("download_button_${song.id}"),
+                    contentAlignment = Alignment.Center
                 ) {
                     when {
                         song.downloaded -> Icon(
                             imageVector = Icons.Outlined.CheckCircle,
                             contentDescription = "Downloaded offline",
+                            tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(18.dp)
                         )
                         isStarting -> CircularProgressIndicator(
@@ -216,7 +241,7 @@ fun SongListItem(
                             color = MaterialTheme.colorScheme.primary
                         )
                         isDownloading -> CircularProgressIndicator(
-                            progress = { song.downloadProgress },
+                            progress = { song.downloadProgress.coerceIn(0.12f, 0.99f) },
                             modifier = Modifier.size(16.dp),
                             strokeWidth = 2.dp,
                             color = MaterialTheme.colorScheme.primary,
@@ -225,6 +250,7 @@ fun SongListItem(
                         else -> Icon(
                             imageVector = Icons.Outlined.Download,
                             contentDescription = "Download offline",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -232,14 +258,22 @@ fun SongListItem(
             }
 
             Box {
-                TransparentIconButton(
-                    onClick = { menuExpanded = true },
-                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.testTag("song_menu_${song.id}")
+                Box(
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .clickable {
+                            haptics.tap()
+                            menuExpanded = true
+                        }
+                        .testTag("song_menu_${song.id}"),
+                    contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.MoreVert,
                         contentDescription = "Track options",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -250,8 +284,8 @@ fun SongListItem(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
                 ) {
                     DropdownMenuItem(
-                        text = { Text("Play next") },
-                        leadingIcon = { Icon(Icons.AutoMirrored.Outlined.PlaylistPlay, contentDescription = null) },
+                        text = { Text("Play next", color = MaterialTheme.colorScheme.onSurface) },
+                        leadingIcon = { Icon(Icons.AutoMirrored.Outlined.PlaylistPlay, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface) },
                         onClick = {
                             haptics.tap()
                             menuExpanded = false
@@ -259,8 +293,8 @@ fun SongListItem(
                         }
                     )
                     DropdownMenuItem(
-                        text = { Text("Add to queue") },
-                        leadingIcon = { Icon(Icons.AutoMirrored.Outlined.QueueMusic, contentDescription = null) },
+                        text = { Text("Add to queue", color = MaterialTheme.colorScheme.onSurface) },
+                        leadingIcon = { Icon(Icons.AutoMirrored.Outlined.QueueMusic, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface) },
                         onClick = {
                             haptics.tap()
                             menuExpanded = false
@@ -268,8 +302,8 @@ fun SongListItem(
                         }
                     )
                     DropdownMenuItem(
-                        text = { Text("Add to playlist") },
-                        leadingIcon = { Icon(Icons.AutoMirrored.Outlined.PlaylistAdd, contentDescription = null) },
+                        text = { Text("Add to playlist", color = MaterialTheme.colorScheme.onSurface) },
+                        leadingIcon = { Icon(Icons.AutoMirrored.Outlined.PlaylistAdd, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface) },
                         onClick = {
                             haptics.tap()
                             menuExpanded = false
@@ -277,11 +311,12 @@ fun SongListItem(
                         }
                     )
                     DropdownMenuItem(
-                        text = { Text(if (song.liked) "Remove from liked" else "Like song") },
+                        text = { Text(if (song.liked) "Remove from liked" else "Like song", color = MaterialTheme.colorScheme.onSurface) },
                         leadingIcon = {
                             Icon(
                                 imageVector = if (song.liked) Icons.Rounded.Favorite else Icons.Outlined.FavoriteBorder,
-                                contentDescription = null
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurface
                             )
                         },
                         onClick = {
@@ -292,11 +327,12 @@ fun SongListItem(
                     )
                     if (onToggleDownload != null && song.sourceType == SourceType.STREAM) {
                         DropdownMenuItem(
-                            text = { Text(if (song.downloaded) "Remove download" else "Download offline") },
+                            text = { Text(if (song.downloaded) "Remove download" else "Download offline", color = MaterialTheme.colorScheme.onSurface) },
                             leadingIcon = {
                                 Icon(
                                     imageVector = if (song.downloaded) Icons.Outlined.DeleteOutline else Icons.Outlined.Download,
-                                    contentDescription = null
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurface
                                 )
                             },
                             onClick = {
@@ -308,8 +344,8 @@ fun SongListItem(
                     }
                     if (onRemoveFromPlaylist != null) {
                         DropdownMenuItem(
-                            text = { Text("Remove from playlist") },
-                            leadingIcon = { Icon(Icons.Outlined.DeleteOutline, contentDescription = null) },
+                            text = { Text("Remove from playlist", color = MaterialTheme.colorScheme.onSurface) },
+                            leadingIcon = { Icon(Icons.Outlined.DeleteOutline, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface) },
                             onClick = {
                                 haptics.tap()
                                 menuExpanded = false

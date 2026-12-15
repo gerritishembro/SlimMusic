@@ -417,7 +417,7 @@ class NewPipeMusicSourceProvider @Inject constructor(
                         val audiusBroad = withTimeoutOrNull(4000L) {
                             audiusApiService.searchTracks(broadQuery, limit = 4)
                         }.orEmpty().filter { it.id != videoId }
-                        for (candidate in audiusBroad.take(2)) {
+                        for (candidate in rankFallbackCandidates(audiusBroad, titleHint, artistHint).take(2)) {
                             audiusApiService.resolveStreamUrl(candidate.id, excludeUrls)?.let { return@coroutineScope it }
                         }
                     }
@@ -873,7 +873,7 @@ class NewPipeMusicSourceProvider @Inject constructor(
                     var winner: StreamResolution? = null
                     try {
                         repeat(tasks.size) {
-                            val finished = completion.poll(6200L, java.util.concurrent.TimeUnit.MILLISECONDS) ?: return@repeat
+                            val finished = completion.poll(9500L, java.util.concurrent.TimeUnit.MILLISECONDS) ?: return@repeat
                             val candidate = runCatching { finished.get() }.getOrNull()
                             if (candidate != null) {
                                 winner = candidate
@@ -964,34 +964,50 @@ class NewPipeMusicSourceProvider @Inject constructor(
         titleHint: String?,
         artistHint: String?
     ): List<Song> {
-        if (candidates.size <= 1) return candidates
-        val cleanTitle = titleHint?.lowercase()?.replace(Regex("[^a-z0-9 ]"), " ")?.trim().orEmpty()
-        val titleTokens = cleanTitle.split(Regex("\\s+")).filter { it.length >= 2 }
+        if (candidates.isEmpty()) return emptyList()
+        val normRegex = Regex("[^\\p{L}\\p{N} ]")
+        val cleanTitle = titleHint?.lowercase()?.replace(normRegex, " ")?.replace(Regex("\\s+"), " ")?.trim().orEmpty()
+        val titleTokens = cleanTitle.split(" ").filter { it.length >= 2 }
         val cleanArtist = artistHint?.lowercase()
-            ?.takeUnless { it == "unknown artist" || it == "independent artist" }
-            ?.replace(Regex("[^a-z0-9 ]"), " ")?.trim().orEmpty()
+            ?.takeUnless {
+                it == "unknown artist" || it == "independent artist" ||
+                    it == "youtube music" || it == "soundcloud artist"
+            }
+            ?.replace(normRegex, " ")?.replace(Regex("\\s+"), " ")?.trim().orEmpty()
         val noiseKeywords = listOf("karaoke", "instrumental", "8d audio", "nightcore", "slowed", "type beat")
 
-        return candidates.distinctBy { it.id }.sortedByDescending { song ->
-            val sTitle = song.title.lowercase().replace(Regex("[^a-z0-9 ]"), " ").trim()
-            val sArtist = song.artist.lowercase().replace(Regex("[^a-z0-9 ]"), " ").trim()
-            var score = 0.0
-            if (cleanTitle.isNotEmpty()) {
-                if (sTitle == cleanTitle) score += 200.0
-                else if (sTitle.contains(cleanTitle)) score += 120.0
-                if (titleTokens.isNotEmpty()) {
-                    score += (titleTokens.count { sTitle.contains(it) }.toDouble() / titleTokens.size) * 100.0
+        return candidates
+            .distinctBy { it.id }
+            .mapNotNull { song ->
+                val sTitle = song.title.lowercase().replace(normRegex, " ").replace(Regex("\\s+"), " ").trim()
+                val sArtist = song.artist.lowercase().replace(normRegex, " ").replace(Regex("\\s+"), " ").trim()
+                var score = 0.0
+                if (cleanTitle.isNotEmpty()) {
+                    val exactMatch = sTitle == cleanTitle
+                    val substringMatch = sTitle.contains(cleanTitle)
+                    val matchedTokenRatio = if (titleTokens.isNotEmpty()) {
+                        titleTokens.count { sTitle.contains(it) }.toDouble() / titleTokens.size
+                    } else 0.0
+
+                    if (!exactMatch && !substringMatch && matchedTokenRatio < 0.65) {
+                        return@mapNotNull null
+                    }
+                    if (exactMatch) score += 200.0
+                    else if (substringMatch) score += 120.0
+                    score += matchedTokenRatio * 100.0
+                    for (noise in noiseKeywords) {
+                        if (sTitle.contains(noise) && !cleanTitle.contains(noise)) score -= 180.0
+                    }
                 }
-                for (noise in noiseKeywords) {
-                    if (sTitle.contains(noise) && !cleanTitle.contains(noise)) score -= 180.0
+                if (cleanArtist.isNotEmpty() && (sArtist.contains(cleanArtist) || sTitle.contains(cleanArtist))) {
+                    score += 80.0
                 }
+                if (song.durationMs > 45_000L) score += 30.0
+                if (cleanTitle.isNotEmpty() && score < 65.0) return@mapNotNull null
+                song to score
             }
-            if (cleanArtist.isNotEmpty() && (sArtist.contains(cleanArtist) || sTitle.contains(cleanArtist))) {
-                score += 80.0
-            }
-            if (song.durationMs > 45_000L) score += 30.0
-            score
-        }
+            .sortedByDescending { it.second }
+            .map { it.first }
     }
 
     private fun buildFallbackQuery(titleHint: String?, artistHint: String?): String {

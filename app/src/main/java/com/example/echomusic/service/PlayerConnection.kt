@@ -78,6 +78,9 @@ class PlayerConnection @Inject constructor(
     private val _isPlaying = MutableStateFlow(false)
     val isPlaying: StateFlow<Boolean> = _isPlaying.asStateFlow()
 
+    private val _isActuallyPlaying = MutableStateFlow(false)
+    val isActuallyPlaying: StateFlow<Boolean> = _isActuallyPlaying.asStateFlow()
+
     private val _isBuffering = MutableStateFlow(false)
     val isBuffering: StateFlow<Boolean> = _isBuffering.asStateFlow()
 
@@ -125,6 +128,18 @@ class PlayerConnection @Inject constructor(
     init {
         connect()
         observeUnsupportedAudioSignals()
+        observeServicePlaybackErrors()
+    }
+
+    private fun observeServicePlaybackErrors() {
+        scope.launch {
+            sharedPlayerHolder.playbackError.collect { msg ->
+                if (!msg.isNullOrBlank()) {
+                    _isBuffering.value = false
+                    _playbackError.value = msg
+                }
+            }
+        }
     }
 
     private fun observeUnsupportedAudioSignals() {
@@ -179,6 +194,7 @@ class PlayerConnection @Inject constructor(
         player.addListener(object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 _isPlaying.value = isPlaying
+                _isActuallyPlaying.value = isPlaying && player.playbackState == Player.STATE_READY
                 updateTicker(isPlaying)
             }
 
@@ -188,6 +204,7 @@ class PlayerConnection @Inject constructor(
 
             override fun onPlaybackStateChanged(playbackState: Int) {
                 _isBuffering.value = playbackState == Player.STATE_BUFFERING
+                _isActuallyPlaying.value = playbackState == Player.STATE_READY && player.isPlaying
                 if (playbackState == Player.STATE_READY) {
                     _playbackError.value = null
                     val currentId = player.currentMediaItem?.mediaId
@@ -240,49 +257,16 @@ class PlayerConnection @Inject constructor(
             }
 
             override fun onPlayerError(error: PlaybackException) {
+                // PlaybackService handles fallback advancement & stream re-resolution authoritatively
+                // so lockscreen/background skips recover cleanly without Activity-Service duplicate races.
                 val isServiceRedirect = generateSequence(error.cause) { it.cause }
                     .any {
                         it is EchoDataSourceFactory.HlsStreamRedirectException ||
                             it is EchoDataSourceFactory.CompanionAudioRedirectException
                     }
                 if (isServiceRedirect) return
-
-                val currentId = player.currentMediaItem?.mediaId
-                val resumePositionMs = player.currentPosition.coerceAtLeast(0L)
-                val attempt = if (!currentId.isNullOrBlank()) retryAttemptsByMediaId[currentId] ?: 0 else 99
-
-                if (!currentId.isNullOrBlank() && attempt < 4) {
-                    retryAttemptsByMediaId[currentId] = attempt + 1
-                    val currentSong = _currentSong.value?.takeIf { it.id == currentId }
-                        ?: player.currentMediaItem?.toSong()
-                    val preferVideo = currentSong?.isVideo == true
-
-                    // Purge any partial disk cache bytes and advance to next non-expired URL
-                    val nextFallback = dataSourceFactory.advanceFallbackOrInvalidate(currentId, preferVideo)
-                    if (nextFallback != null && currentSong?.sourceType == SourceType.STREAM && !currentSong.downloaded) {
-                        val idx = (0 until player.mediaItemCount).firstOrNull {
-                            player.getMediaItemAt(it).mediaId == currentId
-                        } ?: -1
-                        if (idx >= 0) {
-                            // Always replace MediaItem so direct HLS/companion URLs reset to echo://stream/<fallback>
-                            player.replaceMediaItem(idx, currentSong.toMediaItem())
-                            if (resumePositionMs > 1500L) {
-                                player.seekTo(idx, resumePositionMs)
-                            }
-                            player.prepare()
-                            player.play()
-                            return
-                        }
-                    }
-
-                    preloadedHlsUrls.remove(currentId)
-                    if (currentSong != null && currentSong.sourceType == SourceType.STREAM && !currentSong.downloaded) {
-                        recoverStreamAsync(player, currentSong, resumePositionMs, error)
-                        return
-                    }
-                }
+                _isActuallyPlaying.value = false
                 _isBuffering.value = false
-                _playbackError.value = formatFriendlyError(error)
             }
         })
     }
@@ -361,6 +345,7 @@ class PlayerConnection @Inject constructor(
     private fun syncAllState(player: MediaController) {
         _isPlaying.value = player.isPlaying
         _isBuffering.value = player.playbackState == Player.STATE_BUFFERING
+        _isActuallyPlaying.value = player.playbackState == Player.STATE_READY && player.isPlaying
         _shuffleEnabled.value = player.shuffleModeEnabled
         _repeatMode.value = player.repeatMode
         _audioSessionId.value = player.sessionExtras.getInt(PlaybackService.EXTRA_AUDIO_SESSION_ID, 0)
@@ -449,11 +434,51 @@ class PlayerConnection @Inject constructor(
 
     fun playRandomRecommended(onPicked: (Song) -> Unit = {}) {
         scope.launch {
+            val excludeId = _currentSong.value?.id
             val pick = withContext(Dispatchers.IO) {
-                musicRepository.pickRandomRecommendedSong()
+                musicRepository.pickRandomRecommendedSong(excludeId = excludeId)
             } ?: return@launch
             onPicked(pick)
             playSingleSongWithSimilar(pick)
+        }
+    }
+
+    suspend fun pickRecommendedSongForBen(): Song? = withContext(Dispatchers.IO) {
+        val excludeId = _currentSong.value?.id
+        musicRepository.pickRandomRecommendedSong(excludeId = excludeId)
+    }
+
+    suspend fun pickAndPreloadRecommendedSongForBen(): Song? = withContext(Dispatchers.IO) {
+        val excludeId = _currentSong.value?.id
+        val pick = musicRepository.pickRandomRecommendedSong(excludeId = excludeId) ?: return@withContext null
+        preloadSongForBen(pick)
+        pick
+    }
+
+    suspend fun preloadSongForBen(song: Song) = withContext(Dispatchers.IO) {
+        runCatching { musicRepository.cacheSongMetadata(song) }
+        runCatching { prefetchArtworkAndPalette(song) }
+        if (song.sourceType == SourceType.STREAM && !song.downloaded) {
+            if (!preloadedHlsUrls.containsKey(song.id) && dataSourceFactory.getCachedEntry(song.id, song.isVideo) == null) {
+                val resolved = musicRepository.resolveStream(
+                    videoId = song.id,
+                    titleHint = song.title,
+                    artistHint = song.artist,
+                    preferVideo = song.isVideo,
+                    fallbackToAudioIfNoVideo = true,
+                    excludeUrls = dataSourceFactory.getFailedUrls(song.id)
+                ).getOrNull()
+                if (resolved != null) {
+                    if (resolved.isHls) {
+                        preloadedHlsUrls[song.id] = resolved.streamUrl
+                    } else {
+                        dataSourceFactory.putCachedResolution(song.id, resolved, song.isVideo)
+                        if (resolved.companionAudioUrl == null) {
+                            dataSourceFactory.preloadProgressiveHead(song.id, resolved.streamUrl, song.isVideo)
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -476,6 +501,7 @@ class PlayerConnection @Inject constructor(
         _hasActiveVideo.value = false
         _previewHighlightMs.value = 0L
         _playbackError.value = null
+        _isActuallyPlaying.value = false
         _isPlaying.value = true
         _positionMs.value = 0L
         _durationMs.value = targetSong.durationMs
@@ -571,6 +597,7 @@ class PlayerConnection @Inject constructor(
         pendingHighlightMs = 0L
         _hasActiveVideo.value = false
         _playbackError.value = null
+        _isActuallyPlaying.value = false
         _isPlaying.value = false
         _positionMs.value = 0L
         _previewHighlightMs.value = if (song.durationMs > 45_000L) {
@@ -855,6 +882,9 @@ class PlayerConnection @Inject constructor(
     fun togglePlayPause() {
         val nextPlaying = !_isPlaying.value
         _isPlaying.value = nextPlaying
+        if (!nextPlaying) {
+            _isActuallyPlaying.value = false
+        }
         updateTicker(nextPlaying)
         withController { mc ->
             if (mc.isPlaying) {
@@ -887,6 +917,7 @@ class PlayerConnection @Inject constructor(
                 _currentSong.value = targetSong
                 _positionMs.value = 0L
                 _durationMs.value = targetSong.durationMs
+                _isActuallyPlaying.value = false
                 _isPlaying.value = true
                 mc.seekToDefaultPosition(targetIdx)
                 if (mc.playbackState == Player.STATE_IDLE || mc.playerError != null) {
@@ -894,6 +925,7 @@ class PlayerConnection @Inject constructor(
                 }
                 mc.play()
             } else if (mc.hasNextMediaItem()) {
+                _isActuallyPlaying.value = false
                 mc.seekToNextMediaItem()
                 if (mc.playbackState == Player.STATE_IDLE || mc.playerError != null) {
                     mc.prepare()
@@ -923,6 +955,7 @@ class PlayerConnection @Inject constructor(
                     _currentSong.value = prevSong
                     _positionMs.value = 0L
                     _durationMs.value = prevSong.durationMs
+                    _isActuallyPlaying.value = false
                     _isPlaying.value = true
                     mc.seekToDefaultPosition(prevIdx)
                     if (mc.playbackState == Player.STATE_IDLE || mc.playerError != null) {
@@ -930,6 +963,7 @@ class PlayerConnection @Inject constructor(
                     }
                     mc.play()
                 } else if (mc.hasPreviousMediaItem()) {
+                    _isActuallyPlaying.value = false
                     mc.seekToPreviousMediaItem()
                     if (mc.playbackState == Player.STATE_IDLE || mc.playerError != null) {
                         mc.prepare()
@@ -958,6 +992,7 @@ class PlayerConnection @Inject constructor(
                 _currentSong.value = targetSong
                 _positionMs.value = 0L
                 _durationMs.value = targetSong.durationMs
+                _isActuallyPlaying.value = false
                 _isPlaying.value = true
                 mc.seekToDefaultPosition(index)
                 if (mc.playbackState == Player.STATE_IDLE || mc.playerError != null) {
@@ -1035,6 +1070,9 @@ class PlayerConnection @Inject constructor(
         playRequestJob?.cancel()
         errorRecoveryJob?.cancel()
         similarQueueJob?.cancel()
+        _isActuallyPlaying.value = false
+        _isPlaying.value = false
+        _isBuffering.value = false
         withController { mc ->
             mc.stop()
             mc.clearMediaItems()

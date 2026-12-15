@@ -41,6 +41,7 @@ class DataStoreManager @Inject constructor(
         val HAPTICS_ENABLED = booleanPreferencesKey("haptics_enabled")
         val STREAM_ENGINE = stringPreferencesKey("stream_engine")
         val CROSS_SOURCE_FALLBACK = booleanPreferencesKey("cross_source_fallback")
+        val PREVENT_KILLING = booleanPreferencesKey("prevent_killing")
     }
 
     val audioQuality: Flow<AudioQuality> = context.echoDataStore.data.map { prefs ->
@@ -105,6 +106,10 @@ class DataStoreManager @Inject constructor(
 
     val crossSourceFallback: Flow<Boolean> = context.echoDataStore.data.map { prefs ->
         prefs[Keys.CROSS_SOURCE_FALLBACK] ?: true
+    }
+
+    val preventKilling: Flow<Boolean> = context.echoDataStore.data.map { prefs ->
+        prefs[Keys.PREVENT_KILLING] ?: true
     }
 
     suspend fun setAudioQuality(quality: AudioQuality) {
@@ -172,5 +177,9 @@ class DataStoreManager @Inject constructor(
 
     suspend fun setCrossSourceFallback(enabled: Boolean) {
         context.echoDataStore.edit { it[Keys.CROSS_SOURCE_FALLBACK] = enabled }
+    }
+
+    suspend fun setPreventKilling(enabled: Boolean) {
+        context.echoDataStore.edit { it[Keys.PREVENT_KILLING] = enabled }
     }
 }

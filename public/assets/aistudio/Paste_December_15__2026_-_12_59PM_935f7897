@@ -1,0 +1,2902 @@
+<!-- Now Playing -->
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Now Playing — Cadence</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'accent': '#74C69D',
+        'light-primary': '#0F5238',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#2D6A4F',
+        'light-on-primary-container': '#A8E7C5',
+        'light-secondary': '#4C6357',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#CFE9D8',
+        'light-on-secondary-container': '#526A5C',
+        'light-tertiary': '#713638',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#8D4D4E',
+        'light-on-tertiary-container': '#FFCFCE',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F8FAF6',
+        'light-on-background': '#191C1A',
+        'light-surface': '#F8FAF6',
+        'light-surface-dim': '#D8DBD7',
+        'light-surface-bright': '#F8FAF6',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F2F4F0',
+        'light-surface-container': '#ECEEEA',
+        'light-surface-container-high': '#E7E9E5',
+        'light-surface-container-highest': '#E1E3DF',
+        'light-on-surface': '#191C1A',
+        'light-surface-variant': '#DBE5DD',
+        'light-on-surface-variant': '#404943',
+        'light-outline': '#707973',
+        'light-outline-variant': '#BFC9C1',
+        'light-inverse-surface': '#2E312F',
+        'light-inverse-on-surface': '#EFF1ED',
+        'light-inverse-primary': '#95D4B3',
+        'dark-primary': '#95D4B3',
+        'dark-on-primary': '#003824',
+        'dark-primary-container': '#2D6A4F',
+        'dark-on-primary-container': '#A8E7C5',
+        'dark-secondary': '#B3CCBD',
+        'dark-on-secondary': '#1F352A',
+        'dark-secondary-container': '#354C3F',
+        'dark-on-secondary-container': '#A2BBAC',
+        'dark-tertiary': '#FFB3B3',
+        'dark-on-tertiary': '#541F22',
+        'dark-tertiary-container': '#8D4D4E',
+        'dark-on-tertiary-container': '#FFCFCE',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#111412',
+        'dark-on-background': '#E1E3DF',
+        'dark-surface': '#111412',
+        'dark-surface-dim': '#111412',
+        'dark-surface-bright': '#373A37',
+        'dark-surface-container-lowest': '#0C0F0D',
+        'dark-surface-container-low': '#191C1A',
+        'dark-surface-container': '#1D201E',
+        'dark-surface-container-high': '#272B28',
+        'dark-surface-container-highest': '#323633',
+        'dark-on-surface': '#E1E3DF',
+        'dark-surface-variant': '#404943',
+        'dark-on-surface-variant': '#BFC9C1',
+        'dark-outline': '#8A938C',
+        'dark-outline-variant': '#404943',
+        'dark-inverse-surface': '#E1E3DF',
+        'dark-inverse-on-surface': '#2E312F',
+        'dark-inverse-primary': '#2C694E',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '28px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'palette-shift': '350ms',
+        'sheet-enter': '280ms',
+        'sheet-exit': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'palette-shift': '0ms',
+        'sheet-enter': '0ms',
+        'sheet-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'palette-shift': 'cubic-bezier(0.2, 0, 0, 1)',
+        'sheet-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'sheet-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@500;600;700&amp;family=Spline+Sans+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+
+    /* Dynamic cover-art color adaptation */
+    .player-shell {
+      transition: background-color 350ms cubic-bezier(0.2, 0, 0, 1), color 350ms cubic-bezier(0.2, 0, 0, 1);
+    }
+    .dyn-primary-bg,
+    .dyn-tonal-bg {
+      will-change: transform;
+      transition: background-color 350ms cubic-bezier(0.2, 0, 0, 1), color 350ms cubic-bezier(0.2, 0, 0, 1), transform 140ms cubic-bezier(0.2, 0, 0, 1);
+    }
+
+    /* Sage dark cover palette (tinted toward botanical sage green) */
+    [data-cover-theme="sage"] .player-shell {
+      background-color: #131D17 !important;
+      color: #E4EDE7 !important;
+    }
+    [data-cover-theme="sage"] .dyn-surface-low {
+      background-color: #1B2921 !important;
+    }
+    [data-cover-theme="sage"] .dyn-surface-high {
+      background-color: #24362B !important;
+    }
+    [data-cover-theme="sage"] .dyn-tonal-active {
+      background-color: #2E4B3B !important;
+      color: #B9F3D2 !important;
+    }
+    [data-cover-theme="sage"] .dyn-muted-text {
+      color: #A8BDB1 !important;
+    }
+
+    /* Terracotta dark cover palette */
+    [data-cover-theme="terracotta"] .player-shell {
+      background-color: #211410 !important;
+      color: #F5ECE8 !important;
+    }
+    [data-cover-theme="terracotta"] .dyn-surface-low {
+      background-color: #2C1C17 !important;
+    }
+    [data-cover-theme="terracotta"] .dyn-surface-high {
+      background-color: #3A2620 !important;
+    }
+    [data-cover-theme="terracotta"] .dyn-primary-bg {
+      background-color: #F4A286 !important;
+      color: #4A1809 !important;
+    }
+    [data-cover-theme="terracotta"] .dyn-primary-text {
+      color: #F4A286 !important;
+    }
+    [data-cover-theme="terracotta"] .dyn-tonal-active {
+      background-color: #52291C !important;
+      color: #FFDAD0 !important;
+    }
+    [data-cover-theme="terracotta"] .dyn-muted-text {
+      color: #CBB9B3 !important;
+    }
+    [data-cover-theme="terracotta"] .dyn-wave-stroke {
+      stroke: #F4A286 !important;
+    }
+    [data-cover-theme="terracotta"] .dyn-wave-fill {
+      fill: #F4A286 !important;
+    }
+    [data-cover-theme="terracotta"] .dyn-track-stroke {
+      stroke: #4A3832 !important;
+    }
+
+    /* Cobalt dark cover palette */
+    [data-cover-theme="cobalt"] .player-shell {
+      background-color: #101726 !important;
+      color: #E6ECF8 !important;
+    }
+    [data-cover-theme="cobalt"] .dyn-surface-low {
+      background-color: #172136 !important;
+    }
+    [data-cover-theme="cobalt"] .dyn-surface-high {
+      background-color: #222F4A !important;
+    }
+    [data-cover-theme="cobalt"] .dyn-primary-bg {
+      background-color: #93C5FD !important;
+      color: #0F2347 !important;
+    }
+    [data-cover-theme="cobalt"] .dyn-primary-text {
+      color: #93C5FD !important;
+    }
+    [data-cover-theme="cobalt"] .dyn-tonal-active {
+      background-color: #1E3A6E !important;
+      color: #DBEAFE !important;
+    }
+    [data-cover-theme="cobalt"] .dyn-muted-text {
+      color: #B4C0D9 !important;
+    }
+    [data-cover-theme="cobalt"] .dyn-wave-stroke {
+      stroke: #93C5FD !important;
+    }
+    [data-cover-theme="cobalt"] .dyn-wave-fill {
+      fill: #93C5FD !important;
+    }
+    [data-cover-theme="cobalt"] .dyn-track-stroke {
+      stroke: #323F5C !important;
+    }
+
+    .dyn-wave-stroke,
+    .dyn-wave-fill,
+    .dyn-track-stroke {
+      transition: stroke 350ms cubic-bezier(0.2, 0, 0, 1), fill 350ms cubic-bezier(0.2, 0, 0, 1);
+    }
+
+    /* Collapse / expand player transition (60fps GPU transform + opacity) */
+    .player-area {
+      will-change: transform, opacity;
+      transition: transform 280ms cubic-bezier(0.2, 0, 0, 1), opacity 220ms ease-out;
+    }
+    .player-area.is-collapsed {
+      transform: translate3d(0, 40px, 0) scale(0.96);
+      opacity: 0;
+      pointer-events: none;
+    }
+    .mini-player-bar {
+      will-change: transform, opacity;
+      transition: transform 280ms cubic-bezier(0.2, 0, 0, 1), opacity 220ms ease-out;
+    }
+    .mini-player-bar.is-hidden {
+      transform: translate3d(0, 24px, 0);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* Bottom sheet animation */
+    .queue-sheet-backdrop {
+      will-change: opacity;
+      transition: opacity 220ms ease-out;
+    }
+    .queue-sheet-panel {
+      will-change: transform;
+      transition: transform 280ms cubic-bezier(0.2, 0, 0, 1);
+    }
+  </style>
+</head>
+<body class="bg-dark-surface text-dark-on-surface font-body antialiased selection:bg-dark-secondary-container selection:text-dark-on-secondary-container">
+
+  <div id="appRoot" data-cover-theme="sage" class="min-h-[884px] w-full flex justify-center bg-dark-surface" data-stitch-vh="min-h-[884px]===min-h-screen">
+    <main class="player-shell relative w-full max-w-md min-h-[884px] bg-dark-surface text-dark-on-surface flex flex-col justify-between px-page-margin pt-gutter-md pb-gutter-lg overflow-hidden" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+      <!-- Full Player Area -->
+      <div id="playerArea" class="player-area flex-1 flex flex-col justify-between gap-gutter-lg">
+
+        <!-- Top Bar: Downward Collapse Button + Context + Cover Color Dot -->
+        <header class="flex items-center justify-between gap-gutter-sm pt-gutter-xs">
+          <!-- COMPONENT: button-icon (Collapse Player) -->
+          <button id="collapseBtn" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Leave player area" class="dyn-tonal-bg inline-flex items-center justify-center w-11 h-11 rounded-md text-dark-on-surface hover:bg-dark-surface-container-high active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+            <span class="material-symbols-outlined text-2xl">keyboard_arrow_down</span>
+          </button>
+
+          <div class="flex flex-col items-center text-center">
+            <span data-design-text-token="label-sm" class="dyn-muted-text font-label text-label-sm text-dark-on-surface-variant">Playing from</span>
+            <span id="playlistName" data-design-text-token="label-lg" class="font-label text-label-lg text-dark-on-surface">Sunday Drift</span>
+          </div>
+
+          <div class="w-11 h-11 flex items-center justify-center">
+            <span id="coverThemePill" class="w-3 h-3 rounded-full dyn-primary-bg bg-dark-primary" title="Dynamic cover color active"></span>
+          </div>
+        </header>
+
+        <!-- Album Cover Artwork -->
+        <section aria-label="Album artwork" class="w-full flex items-center justify-center my-auto">
+          <div class="w-full aspect-square rounded-xl overflow-hidden shadow-2xl bg-dark-surface-container-low dyn-surface-low">
+            <img id="albumCover" src="https://lh3.googleusercontent.com/aida/ALJJyrDlJ_6A0Eh1WQx_1yN8I9G9BWvPNOsHj6Fz_7279Q_Aly1-QVwhhhMKFytKqP8MX8Uo9gC_BajSelWa8evzy0blk-vqvJ6slmM4GLDhI7IIM4FOHH65vI4iziENzCovrCeBmLNgT4igRAR1VSzED9mEvZFp4-zzsV50PSraQ4P-eSxUtSVRou2Jc7S1D-facae-Jyh7ktTMIg7QXeHwBZmOBvM3ARIZTyfob8s2BUG-PtVVQvbrxXE3_w" alt="Sunlit botanical fern leaves album cover for Midnight Fern" class="w-full h-full object-cover transition-opacity duration-palette-shift ease-palette-shift">
+          </div>
+        </section>
+
+        <!-- Track Info + Squiggly Scrubber + Controls -->
+        <section aria-label="Playback controls" class="flex flex-col gap-gutter-lg">
+
+          <!-- Track Title, Artist, Download & Favorite -->
+          <div class="flex items-center justify-between gap-gutter-md">
+            <div class="min-w-0 flex flex-col gap-gutter-xs">
+              <h1 id="trackTitle" class="font-headline text-headline-lg text-dark-on-surface text-balance">
+                <span data-design-text-token="headline-lg">Midnight Fern</span>
+              </h1>
+              <p id="trackArtist" class="dyn-muted-text font-body text-body-lg text-dark-on-surface-variant">
+                <span data-design-text-token="body-lg">Solis &amp; The Pines</span>
+              </p>
+            </div>
+
+            <div class="flex items-center gap-gutter-sm shrink-0">
+              <button id="downloadBtn" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Download track" aria-pressed="false" class="dyn-tonal-bg inline-flex items-center justify-center w-12 h-12 rounded-md text-dark-on-surface-variant hover:bg-dark-surface-container-high active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+                <span id="downloadIcon" class="material-symbols-outlined text-2xl">download</span>
+              </button>
+
+              <button id="likeBtn" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Save track to favorites" aria-pressed="false" class="dyn-tonal-bg inline-flex items-center justify-center w-12 h-12 rounded-md text-dark-on-surface-variant hover:bg-dark-surface-container-high active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+                <span id="likeIcon" class="material-symbols-outlined text-2xl">favorite</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Squiggly Progress Bar (Played = Spread Wavy, Unplayed = Straight) -->
+          <div class="flex flex-col gap-gutter-xs">
+            <div id="scrubberTrack" role="slider" tabindex="0" aria-label="Song progress" aria-valuemin="0" aria-valuemax="238" aria-valuenow="102" class="relative w-full h-8 flex items-center cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary rounded-md">
+              <svg id="squigglySvg" viewBox="0 0 340 24" preserveAspectRatio="none" class="w-full h-6 overflow-visible">
+                <!-- Unplayed straight track -->
+                <line id="unplayedLine" x1="145" y1="12" x2="338" y2="12" stroke="#404943" stroke-width="3.5" stroke-linecap="round" class="dyn-track-stroke"></line>
+                <!-- Played squiggly wave -->
+                <path id="playedWave" d fill="none" stroke="#95D4B3" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" class="dyn-wave-stroke"></path>
+                <!-- Scrubber Thumb -->
+                <rect id="scrubberThumb" x="142" y="3" width="5" height="18" rx="2.5" fill="#95D4B3" class="dyn-wave-fill"></rect>
+              </svg>
+            </div>
+
+            <div class="flex items-center justify-between">
+              <span id="elapsedTime" data-design-text-token="mono-sm" class="dyn-muted-text font-mono text-mono-sm text-dark-on-surface-variant tabular-nums">1:42</span>
+              <span id="totalTime" data-design-text-token="mono-sm" class="dyn-muted-text font-mono text-mono-sm text-dark-on-surface-variant tabular-nums">3:58</span>
+            </div>
+          </div>
+
+          <!-- Main Transport Row: Shuffle, Connected [Back | Play/Pause | Next], Repeat -->
+          <div class="flex items-center justify-between gap-gutter-sm">
+            <!-- Shuffle Toggle -->
+            <button id="shuffleBtn" data-component-id="button-icon-active" data-component-type="button" data-component-variant="icon" type="button" aria-label="Toggle shuffle" aria-pressed="true" class="dyn-tonal-bg dyn-tonal-active inline-flex items-center justify-center w-12 h-12 rounded-md bg-dark-secondary-container text-dark-on-secondary-container active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+              <span class="material-symbols-outlined text-2xl">shuffle</span>
+            </button>
+
+            <!-- Connected Transport Cluster (Back + Rounded-Square Play/Pause + Next with rounded inner corners) -->
+            <div class="flex items-center gap-1">
+              <!-- Skip Back -->
+              <button id="prevBtn" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Previous track" class="dyn-surface-high dyn-tonal-bg inline-flex items-center justify-center w-14 h-14 rounded-l-lg rounded-r-sm bg-dark-surface-container-high text-dark-on-surface hover:bg-dark-surface-container-highest active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+                <span class="material-symbols-outlined text-3xl" style="font-variation-settings: &#39;FILL&#39; 1;">skip_previous</span>
+              </button>
+
+              <!-- Primary Play / Pause (Rounded Square) -->
+              <!-- COMPONENT: button-primary -->
+              <button id="playPauseBtn" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" aria-label="Pause playback" class="dyn-primary-bg inline-flex items-center justify-center w-20 h-20 rounded-lg bg-dark-primary text-dark-on-primary shadow-lg hover:opacity-95 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary focus-visible:ring-offset-2 focus-visible:ring-offset-dark-surface">
+                <span id="playPauseIcon" class="material-symbols-outlined text-4xl" style="font-variation-settings: &#39;FILL&#39; 1;">pause</span>
+              </button>
+
+              <!-- Skip Next -->
+              <button id="nextBtn" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Next track" class="dyn-surface-high dyn-tonal-bg inline-flex items-center justify-center w-14 h-14 rounded-r-lg rounded-l-sm bg-dark-surface-container-high text-dark-on-surface hover:bg-dark-surface-container-highest active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+                <span class="material-symbols-outlined text-3xl" style="font-variation-settings: &#39;FILL&#39; 1;">skip_next</span>
+              </button>
+            </div>
+
+            <!-- Repeat Toggle -->
+            <button id="repeatBtn" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Toggle repeat" aria-pressed="false" class="dyn-tonal-bg inline-flex items-center justify-center w-12 h-12 rounded-md text-dark-on-surface-variant hover:bg-dark-surface-container-high active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+              <span id="repeatIcon" class="material-symbols-outlined text-2xl">repeat</span>
+            </button>
+          </div>
+
+          <!-- Bottom Utility Row: Order & Add to Playlist -->
+          <div class="flex items-center justify-center gap-gutter-sm pt-gutter-xs">
+            <!-- COMPONENT: button-with-icon (Order) -->
+            <button id="openQueueBtn" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="dyn-surface-high dyn-tonal-bg inline-flex items-center gap-gutter-sm rounded-md bg-dark-surface-container-high text-dark-on-surface px-5 py-3 hover:bg-dark-surface-container-highest active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+              <span class="material-symbols-outlined text-xl" aria-hidden="true">queue_music</span>
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">Order</span>
+            </button>
+
+            <!-- COMPONENT: button-with-icon (Add to Playlist) -->
+            <button id="openPlaylistBtn" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="dyn-surface-high dyn-tonal-bg inline-flex items-center gap-gutter-sm rounded-md bg-dark-surface-container-high text-dark-on-surface px-5 py-3 hover:bg-dark-surface-container-highest active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+              <span class="material-symbols-outlined text-xl" aria-hidden="true">playlist_add</span>
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">Playlist</span>
+            </button>
+          </div>
+
+        </section>
+      </div>
+
+      <!-- Collapsed Mini-Player Preview (shown when user clicks the downward chevron) -->
+      <div id="miniPlayerBar" class="mini-player-bar is-hidden absolute inset-x-0 bottom-0 p-gutter-md z-20" aria-hidden="true">
+        <div class="dyn-surface-low bg-dark-surface-container-low rounded-lg p-gutter-sm pr-gutter-md shadow-xl flex items-center justify-between gap-gutter-md border border-dark-outline-variant">
+          <button id="expandBtn" type="button" class="flex items-center gap-gutter-md min-w-0 flex-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary rounded-md">
+            <img id="miniCover" src="https://lh3.googleusercontent.com/aida/ALJJyrDlJ_6A0Eh1WQx_1yN8I9G9BWvPNOsHj6Fz_7279Q_Aly1-QVwhhhMKFytKqP8MX8Uo9gC_BajSelWa8evzy0blk-vqvJ6slmM4GLDhI7IIM4FOHH65vI4iziENzCovrCeBmLNgT4igRAR1VSzED9mEvZFp4-zzsV50PSraQ4P-eSxUtSVRou2Jc7S1D-facae-Jyh7ktTMIg7QXeHwBZmOBvM3ARIZTyfob8s2BUG-PtVVQvbrxXE3_w" alt="Mini player cover" class="w-12 h-12 rounded-sm object-cover shrink-0">
+            <div class="min-w-0 flex flex-col">
+              <span id="miniTitle" data-design-text-token="title-md" class="font-title text-title-md text-dark-on-surface truncate">Midnight Fern</span>
+              <span id="miniArtist" data-design-text-token="label-sm" class="dyn-muted-text font-label text-label-sm text-dark-on-surface-variant truncate">Solis &amp; The Pines</span>
+            </div>
+          </button>
+          <div class="flex items-center gap-1 shrink-0">
+            <button id="miniPrevBtn" type="button" aria-label="Previous track" class="dyn-surface-high dyn-tonal-bg inline-flex items-center justify-center w-9 h-10 rounded-l-md rounded-r-sm bg-dark-surface-container-high text-dark-on-surface hover:bg-dark-surface-container-highest active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+              <span class="material-symbols-outlined text-xl" style="font-variation-settings: &#39;FILL&#39; 1;">skip_previous</span>
+            </button>
+            <button id="miniPlayPauseBtn" type="button" aria-label="Play or pause" class="dyn-primary-bg inline-flex items-center justify-center w-10 h-10 rounded-md bg-dark-primary text-dark-on-primary active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+              <span id="miniPlayPauseIcon" class="material-symbols-outlined text-xl" style="font-variation-settings: &#39;FILL&#39; 1;">pause</span>
+            </button>
+            <button id="miniNextBtn" type="button" aria-label="Next track" class="dyn-surface-high dyn-tonal-bg inline-flex items-center justify-center w-9 h-10 rounded-r-md rounded-l-sm bg-dark-surface-container-high text-dark-on-surface hover:bg-dark-surface-container-highest active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+              <span class="material-symbols-outlined text-xl" style="font-variation-settings: &#39;FILL&#39; 1;">skip_next</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Queue Order Bottom Sheet Drawer -->
+      <div id="queueSheet" hidden role="dialog" aria-modal="true" aria-labelledby="queueSheetTitle" class="absolute inset-0 z-30 flex flex-col justify-end">
+        <div id="queueBackdrop" class="queue-sheet-backdrop absolute inset-0 bg-dark-surface-container-lowest/70"></div>
+        <div id="queuePanel" class="queue-sheet-panel dyn-surface-low relative w-full bg-dark-surface-container-low text-dark-on-surface rounded-t-xl px-page-margin pt-gutter-sm pb-gutter-xl shadow-2xl max-h-[663px] flex flex-col gap-gutter-md" data-stitch-vh="max-h-[663px]===max-h-[75vh]">
+          <!-- Drag Handle -->
+          <div class="w-10 h-1 rounded-full bg-dark-outline-variant mx-auto my-gutter-xs"></div>
+
+          <header class="flex items-center justify-between gap-gutter-md">
+            <div class="flex flex-col">
+              <h2 id="queueSheetTitle" class="font-headline text-headline-md text-dark-on-surface">
+                <span data-design-text-token="headline-md">Order</span>
+              </h2>
+              <span id="queueSubtitle" data-design-text-token="label-sm" class="dyn-muted-text font-label text-label-sm text-dark-on-surface-variant">3 tracks queued from Sunday Drift</span>
+            </div>
+            <button id="closeQueueBtn" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Close order" class="inline-flex items-center justify-center w-10 h-10 rounded-md text-dark-on-surface-variant hover:bg-dark-surface-container-high focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+              <span class="material-symbols-outlined text-xl">close</span>
+            </button>
+          </header>
+
+          <!-- COMPONENT: list-two-line / interactive -->
+          <ul id="queueList" data-component-id="list-two-line" data-component-type="list" data-component-variant="two-line" class="flex flex-col gap-gutter-sm overflow-y-auto pr-1">
+            <!-- Populated dynamically by script -->
+          </ul>
+        </div>
+      </div>
+
+      <!-- Add to / Create Playlist Bottom Sheet Drawer -->
+      <div id="playlistSheet" hidden role="dialog" aria-modal="true" aria-labelledby="playlistSheetTitle" class="absolute inset-0 z-30 flex flex-col justify-end">
+        <div id="playlistBackdrop" class="queue-sheet-backdrop absolute inset-0 bg-dark-surface-container-lowest/70"></div>
+        <div id="playlistPanel" class="queue-sheet-panel dyn-surface-low relative w-full bg-dark-surface-container-low text-dark-on-surface rounded-t-xl px-page-margin pt-gutter-sm pb-gutter-xl shadow-2xl max-h-[663px] flex flex-col gap-gutter-md" data-stitch-vh="max-h-[663px]===max-h-[75vh]">
+          <div class="w-10 h-1 rounded-full bg-dark-outline-variant mx-auto my-gutter-xs"></div>
+
+          <header class="flex items-center justify-between gap-gutter-md">
+            <div class="flex flex-col">
+              <h2 id="playlistSheetTitle" class="font-headline text-headline-md text-dark-on-surface">
+                <span data-design-text-token="headline-md">Add to playlist</span>
+              </h2>
+              <span id="playlistSubtitle" data-design-text-token="label-sm" class="dyn-muted-text font-label text-label-sm text-dark-on-surface-variant">Save track or create a new playlist</span>
+            </div>
+            <button id="closePlaylistBtn" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Close playlist sheet" class="inline-flex items-center justify-center w-10 h-10 rounded-md text-dark-on-surface-variant hover:bg-dark-surface-container-high focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+              <span class="material-symbols-outlined text-xl">close</span>
+            </button>
+          </header>
+
+          <!-- Create New Playlist Form -->
+          <form id="createPlaylistForm" class="dyn-surface-high bg-dark-surface-container-high rounded-lg p-gutter-sm flex items-center gap-gutter-sm">
+            <input id="createPlaylistInput" type="text" placeholder="New playlist name..." class="flex-1 min-w-0 bg-transparent border-0 text-dark-on-surface placeholder:text-dark-on-surface-variant font-body text-body-md focus:ring-0">
+            <button type="submit" class="dyn-primary-bg inline-flex items-center justify-center rounded-md bg-dark-primary text-dark-on-primary px-4 py-2 font-label text-label-lg active:scale-95">
+              <span data-design-text-token="label-lg">Create</span>
+            </button>
+          </form>
+
+          <ul id="playlistList" class="flex flex-col gap-gutter-sm overflow-y-auto pr-1">
+            <!-- Populated dynamically by script -->
+          </ul>
+        </div>
+      </div>
+
+    </main>
+  </div>
+
+  <script data-stitch-original-script="569ef0d506c981cf===../../images/cover_sage_fern.jpg|||7fe9412410db10fa===../../images/cover_terracotta_dunes.jpg|||621de2795bd161b5===../../images/cover_cobalt_tide.jpg">
+    (function () {
+      const tracks = [
+        {
+          id: 0,
+          title: 'Midnight Fern',
+          artist: 'Solis & The Pines',
+          duration: 238,
+          cover: 'https://lh3.googleusercontent.com/aida/ALJJyrDlJ_6A0Eh1WQx_1yN8I9G9BWvPNOsHj6Fz_7279Q_Aly1-QVwhhhMKFytKqP8MX8Uo9gC_BajSelWa8evzy0blk-vqvJ6slmM4GLDhI7IIM4FOHH65vI4iziENzCovrCeBmLNgT4igRAR1VSzED9mEvZFp4-zzsV50PSraQ4P-eSxUtSVRou2Jc7S1D-facae-Jyh7ktTMIg7QXeHwBZmOBvM3ARIZTyfob8s2BUG-PtVVQvbrxXE3_w',
+          alt: 'Sunlit botanical fern leaves album cover for Midnight Fern',
+          theme: 'sage'
+        },
+        {
+          id: 1,
+          title: 'Terracotta Dunes',
+          artist: 'Kaito & Maris',
+          duration: 214,
+          cover: 'https://lh3.googleusercontent.com/aida/ALJJyrCJAYu--t4d-5X5QABV3rIjwwtoMGZ7nemLeo_7XX42_Rde9ZYTxUJhz-amDVTN3tE__YZmgfkkCY28k9FHUAbk4QvHGLz7Zp-f9wTd_On7bmoFjnwU_InMDHIKrLdsrY42gJtfnIP2V2XeMCwzTp39EJe_IlKqj6BWJfEEUDJG7uH4IK8wG-6mTzUjDfVrVH0MTaLL5I9ydlCR7g8WNyB6zJso1iTGTW6wsacNGW2Kr9YHWnVutM1hzMyfSKxUJS4',
+          alt: 'Sculptural terracotta sand dunes album cover for Terracotta Dunes',
+          theme: 'terracotta'
+        },
+        {
+          id: 2,
+          title: 'Cobalt Tide',
+          artist: 'Nora Vesper',
+          duration: 262,
+          cover: 'https://lh3.googleusercontent.com/aida/ALJJyrBcpLQdTStMuoxK_HoR9-WzZccppb--AcZ8WxYokwKeaY0k9UEtKKuV5HIHUUX3fAB8B_zmeFtPVXwhzerd6lx1AGfxqXS5TkpPWiMC4o7DrSPgJi3XnxW4KiGrnEBLQwGZ55RCK-CY2rK8V4cLJh7LuJNd70jPwO2caFiyokq7PJO8zEezqIDnibZWXevdlAIO6dIDIfICmW5zdQGE93B12X-MWG2B0UMY8UkER1IjddyNc82-3cNGAeA',
+          alt: 'Deep cobalt ocean ripples album cover for Cobalt Tide',
+          theme: 'cobalt'
+        }
+      ];
+
+      let shuffledOrder = [0, 1, 2];
+      let currentQueueIdx = 0;
+      let isPlaying = true;
+      let isShuffleOn = true;
+      let repeatMode = 'off'; // 'off' | 'all' | 'one'
+      let isLiked = false;
+      let isDownloaded = false;
+      let progressSec = 102;
+      let wavePhase = 0;
+      let isDragging = false;
+
+      const appRoot = document.getElementById('appRoot');
+      const albumCover = document.getElementById('albumCover');
+      const trackTitle = document.getElementById('trackTitle').querySelector('span');
+      const trackArtist = document.getElementById('trackArtist').querySelector('span');
+      const miniCover = document.getElementById('miniCover');
+      const miniTitle = document.getElementById('miniTitle');
+      const miniArtist = document.getElementById('miniArtist');
+
+      const elapsedTimeEl = document.getElementById('elapsedTime');
+      const totalTimeEl = document.getElementById('totalTime');
+      const scrubberTrack = document.getElementById('scrubberTrack');
+      const playedWave = document.getElementById('playedWave');
+      const unplayedLine = document.getElementById('unplayedLine');
+      const scrubberThumb = document.getElementById('scrubberThumb');
+
+      const playPauseBtn = document.getElementById('playPauseBtn');
+      const playPauseIcon = document.getElementById('playPauseIcon');
+      const miniPrevBtn = document.getElementById('miniPrevBtn');
+      const miniPlayPauseBtn = document.getElementById('miniPlayPauseBtn');
+      const miniPlayPauseIcon = document.getElementById('miniPlayPauseIcon');
+      const miniNextBtn = document.getElementById('miniNextBtn');
+      const prevBtn = document.getElementById('prevBtn');
+      const nextBtn = document.getElementById('nextBtn');
+      const shuffleBtn = document.getElementById('shuffleBtn');
+      const repeatBtn = document.getElementById('repeatBtn');
+      const repeatIcon = document.getElementById('repeatIcon');
+      const likeBtn = document.getElementById('likeBtn');
+      const likeIcon = document.getElementById('likeIcon');
+      const downloadBtn = document.getElementById('downloadBtn');
+      const downloadIcon = document.getElementById('downloadIcon');
+      const downloadLabel = document.getElementById('downloadLabel');
+
+      const collapseBtn = document.getElementById('collapseBtn');
+      const expandBtn = document.getElementById('expandBtn');
+      const playerArea = document.getElementById('playerArea');
+      const miniPlayerBar = document.getElementById('miniPlayerBar');
+
+      const openQueueBtn = document.getElementById('openQueueBtn');
+      const closeQueueBtn = document.getElementById('closeQueueBtn');
+      const queueSheet = document.getElementById('queueSheet');
+      const queueBackdrop = document.getElementById('queueBackdrop');
+      const queueList = document.getElementById('queueList');
+
+      function formatTime(sec) {
+        const s = Math.max(0, Math.floor(sec));
+        const m = Math.floor(s / 60);
+        const rem = s % 60;
+        return m + ':' + (rem < 10 ? '0' : '') + rem;
+      }
+
+      function renderSquiggle() {
+        const track = tracks[shuffledOrder[currentQueueIdx]];
+        const ratio = Math.min(1, Math.max(0, progressSec / track.duration));
+        const totalWidth = 340;
+        const pad = 4;
+        const usableWidth = totalWidth - pad * 2;
+        const splitX = pad + ratio * usableWidth;
+
+        // Build relaxed, spread-out sine-wave SVG path for the played portion
+        const amplitude = isPlaying ? 3.4 : 1.5;
+        const wavelength = 38;
+        const centerY = 12;
+        let d = 'M ' + pad + ' ' + centerY;
+        const step = 2;
+        for (let x = pad + step; x <= splitX; x += step) {
+          const y = centerY + Math.sin(((x - pad) / wavelength) * Math.PI * 2 + wavePhase) * amplitude;
+          d += ' L ' + x.toFixed(1) + ' ' + y.toFixed(1);
+        }
+        if (splitX > pad) {
+          const endY = centerY + Math.sin(((splitX - pad) / wavelength) * Math.PI * 2 + wavePhase) * amplitude;
+          d += ' L ' + splitX.toFixed(1) + ' ' + endY.toFixed(1);
+        }
+        playedWave.setAttribute('d', d);
+
+        // Straight unplayed line
+        const lineStart = Math.min(totalWidth - pad, splitX + 5);
+        unplayedLine.setAttribute('x1', lineStart.toFixed(1));
+        unplayedLine.setAttribute('x2', (totalWidth - pad).toFixed(1));
+
+        // Thumb indicator
+        scrubberThumb.setAttribute('x', Math.max(0, splitX - 2.5).toFixed(1));
+
+        elapsedTimeEl.textContent = formatTime(progressSec);
+        totalTimeEl.textContent = formatTime(track.duration);
+        scrubberTrack.setAttribute('aria-valuemax', String(track.duration));
+        scrubberTrack.setAttribute('aria-valuenow', String(Math.floor(progressSec)));
+      }
+
+      function renderTrack() {
+        const track = tracks[shuffledOrder[currentQueueIdx]];
+        appRoot.setAttribute('data-cover-theme', track.theme);
+        albumCover.src = track.cover;
+        albumCover.alt = track.alt;
+        trackTitle.textContent = track.title;
+        trackArtist.textContent = track.artist;
+
+        miniCover.src = track.cover;
+        miniTitle.textContent = track.title;
+        miniArtist.textContent = track.artist;
+
+        renderSquiggle();
+        renderQueueList();
+      }
+
+      function renderQueueList() {
+        queueList.innerHTML = '';
+        shuffledOrder.forEach(function (trackId, idx) {
+          const t = tracks[trackId];
+          const isCurrent = idx === currentQueueIdx;
+          const li = document.createElement('li');
+
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'w-full flex items-center justify-between gap-gutter-md px-3 py-2.5 rounded-md text-left transition-colors duration-state-change ' +
+            (isCurrent
+              ? 'dyn-tonal-active bg-dark-secondary-container text-dark-on-secondary-container'
+              : 'hover:bg-dark-surface-container-high text-dark-on-surface');
+
+          btn.innerHTML =
+            '<div class="flex items-center gap-gutter-md min-w-0">' +
+              '<span data-design-text-token="mono-sm" class="font-mono text-mono-sm w-4 text-center opacity-75">' + (idx + 1) + '</span>' +
+              '<img src="' + t.cover + '" alt="' + t.title + '" class="w-11 h-11 rounded-sm object-cover shrink-0">' +
+              '<div class="min-w-0 flex flex-col">' +
+                '<span data-design-text-token="body-md" class="font-body text-body-md font-medium truncate">' + t.title + '</span>' +
+                '<span data-design-text-token="label-sm" class="font-label text-label-sm opacity-80 truncate">' + t.artist + '</span>' +
+              '</div>' +
+            '</div>' +
+            '<div class="flex items-center gap-gutter-sm shrink-0">' +
+              (isCurrent ? '<span class="material-symbols-outlined text-lg dyn-primary-text" aria-hidden="true">graphic_eq</span>' : '') +
+              '<span data-design-text-token="mono-sm" class="font-mono text-mono-sm tabular-nums opacity-75">' + formatTime(t.duration) + '</span>' +
+            '</div>';
+
+          btn.addEventListener('click', function () {
+            currentQueueIdx = idx;
+            progressSec = 0;
+            isPlaying = true;
+            updatePlayPauseUI();
+            renderTrack();
+          });
+
+          li.appendChild(btn);
+          queueList.appendChild(li);
+        });
+      }
+
+      function updatePlayPauseUI() {
+        const iconName = isPlaying ? 'pause' : 'play_arrow';
+        playPauseIcon.textContent = iconName;
+        miniPlayPauseIcon.textContent = iconName;
+        playPauseBtn.setAttribute('aria-label', isPlaying ? 'Pause playback' : 'Play');
+      }
+
+      function togglePlayPause() {
+        isPlaying = !isPlaying;
+        updatePlayPauseUI();
+        renderSquiggle();
+      }
+
+      playPauseBtn.addEventListener('click', togglePlayPause);
+      miniPlayPauseBtn.addEventListener('click', togglePlayPause);
+
+      function handleNextTrack() {
+        currentQueueIdx = (currentQueueIdx + 1) % shuffledOrder.length;
+        progressSec = 0;
+        renderTrack();
+      }
+
+      function handlePrevTrack() {
+        if (progressSec > 5) {
+          progressSec = 0;
+          renderSquiggle();
+        } else {
+          currentQueueIdx = (currentQueueIdx - 1 + shuffledOrder.length) % shuffledOrder.length;
+          progressSec = 0;
+          renderTrack();
+        }
+      }
+
+      nextBtn.addEventListener('click', handleNextTrack);
+      miniNextBtn.addEventListener('click', handleNextTrack);
+
+      prevBtn.addEventListener('click', handlePrevTrack);
+      miniPrevBtn.addEventListener('click', handlePrevTrack);
+
+      shuffleBtn.addEventListener('click', function () {
+        isShuffleOn = !isShuffleOn;
+        shuffleBtn.setAttribute('aria-pressed', String(isShuffleOn));
+        if (isShuffleOn) {
+          shuffleBtn.classList.add('dyn-tonal-active', 'bg-dark-secondary-container', 'text-dark-on-secondary-container');
+          shuffleBtn.classList.remove('text-dark-on-surface-variant');
+          // Rotate order to reflect fresh shuffle while keeping current track
+          const currentId = shuffledOrder[currentQueueIdx];
+          const others = tracks.map(function (t) { return t.id; }).filter(function (id) { return id !== currentId; });
+          others.reverse();
+          shuffledOrder = [currentId].concat(others);
+          currentQueueIdx = 0;
+        } else {
+          shuffleBtn.classList.remove('dyn-tonal-active', 'bg-dark-secondary-container', 'text-dark-on-secondary-container');
+          shuffleBtn.classList.add('text-dark-on-surface-variant');
+          const currentId = shuffledOrder[currentQueueIdx];
+          shuffledOrder = [0, 1, 2];
+          currentQueueIdx = shuffledOrder.indexOf(currentId);
+        }
+        renderQueueList();
+      });
+
+      repeatBtn.addEventListener('click', function () {
+        if (repeatMode === 'off') {
+          repeatMode = 'all';
+          repeatIcon.textContent = 'repeat';
+          repeatBtn.setAttribute('aria-pressed', 'true');
+          repeatBtn.classList.add('dyn-tonal-active', 'bg-dark-secondary-container', 'text-dark-on-secondary-container');
+          repeatBtn.classList.remove('text-dark-on-surface-variant');
+        } else if (repeatMode === 'all') {
+          repeatMode = 'one';
+          repeatIcon.textContent = 'repeat_one';
+          repeatBtn.setAttribute('aria-pressed', 'true');
+        } else {
+          repeatMode = 'off';
+          repeatIcon.textContent = 'repeat';
+          repeatBtn.setAttribute('aria-pressed', 'false');
+          repeatBtn.classList.remove('dyn-tonal-active', 'bg-dark-secondary-container', 'text-dark-on-secondary-container');
+          repeatBtn.classList.add('text-dark-on-surface-variant');
+        }
+      });
+
+      likeBtn.addEventListener('click', function () {
+        isLiked = !isLiked;
+        likeBtn.setAttribute('aria-pressed', String(isLiked));
+        likeIcon.style.fontVariationSettings = isLiked ? "'FILL' 1" : "'FILL' 0";
+        if (isLiked) {
+          likeIcon.classList.add('dyn-primary-text', 'text-dark-primary');
+        } else {
+          likeIcon.classList.remove('dyn-primary-text', 'text-dark-primary');
+        }
+      });
+
+      downloadBtn.addEventListener('click', function () {
+        isDownloaded = !isDownloaded;
+        downloadBtn.setAttribute('aria-pressed', String(isDownloaded));
+        if (isDownloaded) {
+          downloadIcon.textContent = 'download_done';
+          downloadBtn.classList.add('dyn-tonal-active', 'bg-dark-secondary-container', 'text-dark-on-secondary-container');
+          downloadBtn.classList.remove('text-dark-on-surface-variant');
+        } else {
+          downloadIcon.textContent = 'download';
+          downloadBtn.classList.remove('dyn-tonal-active', 'bg-dark-secondary-container', 'text-dark-on-secondary-container');
+          downloadBtn.classList.add('text-dark-on-surface-variant');
+        }
+      });
+
+      // Collapse / Expand player area
+      collapseBtn.addEventListener('click', function () {
+        playerArea.classList.add('is-collapsed');
+        miniPlayerBar.classList.remove('is-hidden');
+        miniPlayerBar.setAttribute('aria-hidden', 'false');
+      });
+
+      function expandPlayer() {
+        playerArea.classList.remove('is-collapsed');
+        miniPlayerBar.classList.add('is-hidden');
+        miniPlayerBar.setAttribute('aria-hidden', 'true');
+      }
+      expandBtn.addEventListener('click', expandPlayer);
+
+      // Order Bottom Sheet
+      openQueueBtn.addEventListener('click', function () {
+        renderQueueList();
+        queueSheet.hidden = false;
+      });
+      function closeSheet() {
+        queueSheet.hidden = true;
+      }
+      closeQueueBtn.addEventListener('click', closeSheet);
+      queueBackdrop.addEventListener('click', closeSheet);
+
+      // Add to / Create Playlist Bottom Sheet
+      const openPlaylistBtn = document.getElementById('openPlaylistBtn');
+      const closePlaylistBtn = document.getElementById('closePlaylistBtn');
+      const playlistSheet = document.getElementById('playlistSheet');
+      const playlistBackdrop = document.getElementById('playlistBackdrop');
+      const playlistList = document.getElementById('playlistList');
+      const createPlaylistForm = document.getElementById('createPlaylistForm');
+      const createPlaylistInput = document.getElementById('createPlaylistInput');
+
+      const userPlaylists = [
+        { name: 'Sunday Drift', trackIds: [0] },
+        { name: 'Avondrust', trackIds: [] },
+        { name: 'Diep Focus', trackIds: [2] }
+      ];
+
+      function renderPlaylistSheet() {
+        const currentTrackId = tracks[shuffledOrder[currentQueueIdx]].id;
+        playlistList.innerHTML = '';
+        userPlaylists.forEach(function (pl) {
+          const hasTrack = pl.trackIds.indexOf(currentTrackId) !== -1;
+          const li = document.createElement('li');
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'w-full flex items-center justify-between gap-gutter-md px-3 py-2.5 rounded-md text-left transition-colors duration-state-change ' +
+            (hasTrack
+              ? 'dyn-tonal-active bg-dark-secondary-container text-dark-on-secondary-container'
+              : 'hover:bg-dark-surface-container-high text-dark-on-surface');
+          btn.innerHTML =
+            '<div class="flex flex-col min-w-0">' +
+              '<span data-design-text-token="body-md" class="font-body text-body-md font-medium truncate">' + pl.name + '</span>' +
+              '<span data-design-text-token="label-sm" class="font-label text-label-sm opacity-80">' + pl.trackIds.length + ' tracks</span>' +
+            '</div>' +
+            '<span class="material-symbols-outlined text-xl shrink-0">' + (hasTrack ? 'check_circle' : 'add_circle_outline') + '</span>';
+
+          btn.addEventListener('click', function () {
+            const idx = pl.trackIds.indexOf(currentTrackId);
+            if (idx === -1) {
+              pl.trackIds.push(currentTrackId);
+            } else {
+              pl.trackIds.splice(idx, 1);
+            }
+            renderPlaylistSheet();
+          });
+
+          li.appendChild(btn);
+          playlistList.appendChild(li);
+        });
+      }
+
+      openPlaylistBtn.addEventListener('click', function () {
+        renderPlaylistSheet();
+        playlistSheet.hidden = false;
+      });
+      function closePlaylistModal() {
+        playlistSheet.hidden = true;
+      }
+      closePlaylistBtn.addEventListener('click', closePlaylistModal);
+      playlistBackdrop.addEventListener('click', closePlaylistModal);
+
+      createPlaylistForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        const name = createPlaylistInput.value.trim();
+        if (!name) return;
+        const currentTrackId = tracks[shuffledOrder[currentQueueIdx]].id;
+        userPlaylists.unshift({ name: name, trackIds: [currentTrackId] });
+        createPlaylistInput.value = '';
+        renderPlaylistSheet();
+      });
+
+      // Scrubber interaction
+      function seekFromClientX(clientX) {
+        const rect = scrubberTrack.getBoundingClientRect();
+        const ratio = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
+        const track = tracks[shuffledOrder[currentQueueIdx]];
+        progressSec = ratio * track.duration;
+        renderSquiggle();
+      }
+      scrubberTrack.addEventListener('pointerdown', function (e) {
+        isDragging = true;
+        seekFromClientX(e.clientX);
+      });
+      window.addEventListener('pointermove', function (e) {
+        if (isDragging) seekFromClientX(e.clientX);
+      });
+      window.addEventListener('pointerup', function () {
+        isDragging = false;
+      });
+
+      // Smooth 60fps wave & playback animation loop
+      let lastFrameTime = null;
+      function animateLoop(timestamp) {
+        if (lastFrameTime === null) lastFrameTime = timestamp;
+        const dt = Math.min(0.1, (timestamp - lastFrameTime) / 1000);
+        lastFrameTime = timestamp;
+
+        if (isPlaying && !isDragging) {
+          wavePhase += dt * 2.8;
+          progressSec += dt;
+          const track = tracks[shuffledOrder[currentQueueIdx]];
+          if (progressSec >= track.duration) {
+            if (repeatMode === 'one') {
+              progressSec = 0;
+            } else {
+              currentQueueIdx = (currentQueueIdx + 1) % shuffledOrder.length;
+              progressSec = 0;
+              renderTrack();
+            }
+          }
+          renderSquiggle();
+        }
+        requestAnimationFrame(animateLoop);
+      }
+
+      renderTrack();
+      requestAnimationFrame(animateLoop);
+    })();
+  </script>
+
+
+</body></html>
+
+<!-- Home -->
+<!DOCTYPE html><html lang="nl"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Home — Cadence</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'accent': '#74C69D',
+        'light-primary': '#0F5238',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#2D6A4F',
+        'light-on-primary-container': '#A8E7C5',
+        'light-secondary': '#4C6357',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#CFE9D8',
+        'light-on-secondary-container': '#526A5C',
+        'light-tertiary': '#713638',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#8D4D4E',
+        'light-on-tertiary-container': '#FFCFCE',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F8FAF6',
+        'light-on-background': '#191C1A',
+        'light-surface': '#F8FAF6',
+        'light-surface-dim': '#D8DBD7',
+        'light-surface-bright': '#F8FAF6',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F2F4F0',
+        'light-surface-container': '#ECEEEA',
+        'light-surface-container-high': '#E7E9E5',
+        'light-surface-container-highest': '#E1E3DF',
+        'light-on-surface': '#191C1A',
+        'light-surface-variant': '#DBE5DD',
+        'light-on-surface-variant': '#404943',
+        'light-outline': '#707973',
+        'light-outline-variant': '#BFC9C1',
+        'light-inverse-surface': '#2E312F',
+        'light-inverse-on-surface': '#EFF1ED',
+        'light-inverse-primary': '#95D4B3',
+        'dark-primary': '#95D4B3',
+        'dark-on-primary': '#003824',
+        'dark-primary-container': '#2D6A4F',
+        'dark-on-primary-container': '#A8E7C5',
+        'dark-secondary': '#B3CCBD',
+        'dark-on-secondary': '#1F352A',
+        'dark-secondary-container': '#354C3F',
+        'dark-on-secondary-container': '#A2BBAC',
+        'dark-tertiary': '#FFB3B3',
+        'dark-on-tertiary': '#541F22',
+        'dark-tertiary-container': '#8D4D4E',
+        'dark-on-tertiary-container': '#FFCFCE',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#111412',
+        'dark-on-background': '#E1E3DF',
+        'dark-surface': '#111412',
+        'dark-surface-dim': '#111412',
+        'dark-surface-bright': '#373A37',
+        'dark-surface-container-lowest': '#0C0F0D',
+        'dark-surface-container-low': '#191C1A',
+        'dark-surface-container': '#1D201E',
+        'dark-surface-container-high': '#272B28',
+        'dark-surface-container-highest': '#323633',
+        'dark-on-surface': '#E1E3DF',
+        'dark-surface-variant': '#404943',
+        'dark-on-surface-variant': '#BFC9C1',
+        'dark-outline': '#8A938C',
+        'dark-outline-variant': '#404943',
+        'dark-inverse-surface': '#E1E3DF',
+        'dark-inverse-on-surface': '#2E312F',
+        'dark-inverse-primary': '#2C694E',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '28px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'palette-shift': '350ms',
+        'sheet-enter': '280ms',
+        'sheet-exit': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'palette-shift': '0ms',
+        'sheet-enter': '0ms',
+        'sheet-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'palette-shift': 'cubic-bezier(0.2, 0, 0, 1)',
+        'sheet-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'sheet-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@500;600;700&amp;family=Spline+Sans+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+
+    /* Dynamic cover-art color adaptation */
+    .home-shell {
+      transition: background-color 350ms cubic-bezier(0.2, 0, 0, 1), color 350ms cubic-bezier(0.2, 0, 0, 1);
+    }
+    .dyn-primary-bg,
+    .dyn-tonal-bg {
+      will-change: transform;
+      transition: background-color 350ms cubic-bezier(0.2, 0, 0, 1), color 350ms cubic-bezier(0.2, 0, 0, 1), transform 140ms cubic-bezier(0.2, 0, 0, 1);
+    }
+
+    /* Sage dark cover palette (default) */
+    [data-cover-theme="sage"] .home-shell {
+      background-color: #131D17 !important;
+      color: #E4EDE7 !important;
+    }
+    [data-cover-theme="sage"] .dyn-surface-low {
+      background-color: #1B2921 !important;
+    }
+    [data-cover-theme="sage"] .dyn-surface-high {
+      background-color: #24362B !important;
+    }
+    [data-cover-theme="sage"] .dyn-tonal-active {
+      background-color: #2E4B3B !important;
+      color: #B9F3D2 !important;
+    }
+    [data-cover-theme="sage"] .dyn-muted-text {
+      color: #A8BDB1 !important;
+    }
+
+    /* Terracotta dark cover palette */
+    [data-cover-theme="terracotta"] .home-shell {
+      background-color: #211410 !important;
+      color: #F5ECE8 !important;
+    }
+    [data-cover-theme="terracotta"] .dyn-surface-low {
+      background-color: #2C1C17 !important;
+    }
+    [data-cover-theme="terracotta"] .dyn-surface-high {
+      background-color: #3A2620 !important;
+    }
+    [data-cover-theme="terracotta"] .dyn-primary-bg {
+      background-color: #F4A286 !important;
+      color: #4A1809 !important;
+    }
+    [data-cover-theme="terracotta"] .dyn-tonal-active {
+      background-color: #52291C !important;
+      color: #FFDAD0 !important;
+    }
+    [data-cover-theme="terracotta"] .dyn-muted-text {
+      color: #CBB9B3 !important;
+    }
+
+    /* Cobalt dark cover palette */
+    [data-cover-theme="cobalt"] .home-shell {
+      background-color: #101726 !important;
+      color: #E6ECF8 !important;
+    }
+    [data-cover-theme="cobalt"] .dyn-surface-low {
+      background-color: #172136 !important;
+    }
+    [data-cover-theme="cobalt"] .dyn-surface-high {
+      background-color: #222F4A !important;
+    }
+    [data-cover-theme="cobalt"] .dyn-primary-bg {
+      background-color: #93C5FD !important;
+      color: #0F2347 !important;
+    }
+    [data-cover-theme="cobalt"] .dyn-tonal-active {
+      background-color: #1E3A6E !important;
+      color: #DBEAFE !important;
+    }
+    [data-cover-theme="cobalt"] .dyn-muted-text {
+      color: #B4C0D9 !important;
+    }
+  </style>
+</head>
+<body class="bg-dark-surface text-dark-on-surface font-body antialiased selection:bg-dark-secondary-container selection:text-dark-on-secondary-container">
+
+  <div id="appRoot" data-cover-theme="sage" class="min-h-[884px] w-full flex justify-center bg-dark-surface" data-stitch-vh="min-h-[884px]===min-h-screen">
+    <div class="home-shell relative w-full max-w-md min-h-[884px] bg-dark-surface text-dark-on-surface flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+      <!-- Main Scrollable Content -->
+      <main class="flex-1 flex flex-col gap-gutter-lg px-page-margin pt-gutter-lg pb-28">
+
+        <!-- Top Header -->
+        <header class="flex items-center justify-between gap-gutter-md">
+          <div class="flex flex-col gap-gutter-xs">
+            <span data-design-text-token="label-sm" class="dyn-muted-text font-label text-label-sm text-dark-on-surface-variant">Goedenavond</span>
+            <h1 class="font-headline text-headline-lg text-dark-on-surface">
+              <span data-design-text-token="headline-lg">Luisteren</span>
+            </h1>
+          </div>
+
+          <nav aria-label="Hoofdnavigatie" class="flex items-center gap-gutter-xs">
+            <a href="Home.html" aria-label="Home" aria-current="page" data-component-id="button-icon-active" data-component-type="button" data-component-variant="icon" class="dyn-tonal-bg dyn-tonal-active inline-flex items-center justify-center w-10 h-10 rounded-md bg-dark-secondary-container text-dark-on-secondary-container active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+              <span class="material-symbols-outlined text-xl" style="font-variation-settings: &#39;FILL&#39; 1;">home</span>
+            </a>
+            <a href="../search/Search.html" aria-label="Zoeken" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" class="dyn-tonal-bg inline-flex items-center justify-center w-10 h-10 rounded-md text-dark-on-surface hover:bg-dark-surface-container-high active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+              <span class="material-symbols-outlined text-xl">search</span>
+            </a>
+            <a href="../playlists/Playlists.html" aria-label="Playlists" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" class="dyn-tonal-bg inline-flex items-center justify-center w-10 h-10 rounded-md text-dark-on-surface hover:bg-dark-surface-container-high active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+              <span class="material-symbols-outlined text-xl">library_music</span>
+            </a>
+            <a href="../settings/Settings.html" aria-label="Instellingen" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" class="dyn-tonal-bg inline-flex items-center justify-center w-10 h-10 rounded-md text-dark-on-surface hover:bg-dark-surface-container-high active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+              <span class="material-symbols-outlined text-xl">settings</span>
+            </a>
+            <div class="w-5 h-10 flex items-center justify-center">
+              <span class="w-3 h-3 rounded-full dyn-primary-bg bg-dark-primary" title="Dynamische coverkleur actief"></span>
+            </div>
+          </nav>
+        </header>
+
+        <!-- Section 1: Laatst gespeeld -->
+        <section aria-labelledby="recentTitle" class="flex flex-col gap-gutter-md">
+          <div class="flex items-center justify-between">
+            <h2 id="recentTitle" class="font-headline text-headline-md text-dark-on-surface">
+              <span data-design-text-token="headline-md">Laatst gespeeld</span>
+            </h2>
+          </div>
+
+          <div class="grid grid-cols-2 gap-gutter-sm">
+            <button type="button" data-track-idx="0" class="recent-card dyn-surface-low dyn-tonal-bg bg-dark-surface-container-low rounded-lg p-2 flex items-center gap-gutter-sm text-left hover:bg-dark-surface-container-high active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrDlJ_6A0Eh1WQx_1yN8I9G9BWvPNOsHj6Fz_7279Q_Aly1-QVwhhhMKFytKqP8MX8Uo9gC_BajSelWa8evzy0blk-vqvJ6slmM4GLDhI7IIM4FOHH65vI4iziENzCovrCeBmLNgT4igRAR1VSzED9mEvZFp4-zzsV50PSraQ4P-eSxUtSVRou2Jc7S1D-facae-Jyh7ktTMIg7QXeHwBZmOBvM3ARIZTyfob8s2BUG-PtVVQvbrxXE3_w" alt="Midnight Fern" class="w-12 h-12 rounded-md object-cover shrink-0">
+              <div class="min-w-0 flex flex-col">
+                <span data-design-text-token="label-lg" class="font-label text-label-lg text-dark-on-surface truncate">Midnight Fern</span>
+                <span data-design-text-token="label-sm" class="dyn-muted-text font-label text-label-sm text-dark-on-surface-variant truncate">Solis &amp; The Pines</span>
+              </div>
+            </button>
+
+            <button type="button" data-track-idx="1" class="recent-card dyn-surface-low dyn-tonal-bg bg-dark-surface-container-low rounded-lg p-2 flex items-center gap-gutter-sm text-left hover:bg-dark-surface-container-high active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrCJAYu--t4d-5X5QABV3rIjwwtoMGZ7nemLeo_7XX42_Rde9ZYTxUJhz-amDVTN3tE__YZmgfkkCY28k9FHUAbk4QvHGLz7Zp-f9wTd_On7bmoFjnwU_InMDHIKrLdsrY42gJtfnIP2V2XeMCwzTp39EJe_IlKqj6BWJfEEUDJG7uH4IK8wG-6mTzUjDfVrVH0MTaLL5I9ydlCR7g8WNyB6zJso1iTGTW6wsacNGW2Kr9YHWnVutM1hzMyfSKxUJS4" alt="Terracotta Dunes" class="w-12 h-12 rounded-md object-cover shrink-0">
+              <div class="min-w-0 flex flex-col">
+                <span data-design-text-token="label-lg" class="font-label text-label-lg text-dark-on-surface truncate">Terracotta Dunes</span>
+                <span data-design-text-token="label-sm" class="dyn-muted-text font-label text-label-sm text-dark-on-surface-variant truncate">Kaito &amp; Maris</span>
+              </div>
+            </button>
+
+            <button type="button" data-track-idx="2" class="recent-card dyn-surface-low dyn-tonal-bg bg-dark-surface-container-low rounded-lg p-2 flex items-center gap-gutter-sm text-left hover:bg-dark-surface-container-high active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrBcpLQdTStMuoxK_HoR9-WzZccppb--AcZ8WxYokwKeaY0k9UEtKKuV5HIHUUX3fAB8B_zmeFtPVXwhzerd6lx1AGfxqXS5TkpPWiMC4o7DrSPgJi3XnxW4KiGrnEBLQwGZ55RCK-CY2rK8V4cLJh7LuJNd70jPwO2caFiyokq7PJO8zEezqIDnibZWXevdlAIO6dIDIfICmW5zdQGE93B12X-MWG2B0UMY8UkER1IjddyNc82-3cNGAeA" alt="Cobalt Tide" class="w-12 h-12 rounded-md object-cover shrink-0">
+              <div class="min-w-0 flex flex-col">
+                <span data-design-text-token="label-lg" class="font-label text-label-lg text-dark-on-surface truncate">Cobalt Tide</span>
+                <span data-design-text-token="label-sm" class="dyn-muted-text font-label text-label-sm text-dark-on-surface-variant truncate">Nora Vesper</span>
+              </div>
+            </button>
+
+            <button type="button" data-track-idx="3" class="recent-card dyn-surface-low dyn-tonal-bg bg-dark-surface-container-low rounded-lg p-2 flex items-center gap-gutter-sm text-left hover:bg-dark-surface-container-high active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrDrE9u4QuPc-zMg40vuGJJPT_uGuFir6O5h_KzHH9uc8fafVZ7KciYkmFfMhEkErbU4oxIIfQcLiH_TXrNG6TCSnjaS1HD2UyIA60c5LkwQqQ4Cdztsxki67asO5-pm8d-Pmh2f0ayTVEWFrDPRHfxTye1MNvV_CXSKkSIRjbYDf-7SIdXC4txT_IpGEt2UeEp73_4kQ3tiekvRyDRaVuBDMvSMfuH4cjLm37jet-PNfVmz1uJC8ZrX" alt="Moss &amp; Mist" class="w-12 h-12 rounded-md object-cover shrink-0">
+              <div class="min-w-0 flex flex-col">
+                <span data-design-text-token="label-lg" class="font-label text-label-lg text-dark-on-surface truncate">Moss &amp; Mist</span>
+                <span data-design-text-token="label-sm" class="dyn-muted-text font-label text-label-sm text-dark-on-surface-variant truncate">Elio Vermeer</span>
+              </div>
+            </button>
+          </div>
+        </section>
+
+        <!-- Section 2: Voorgesteld -->
+        <section aria-labelledby="suggestedTitle" class="flex flex-col gap-gutter-md">
+          <div class="flex items-center justify-between">
+            <h2 id="suggestedTitle" class="font-headline text-headline-md text-dark-on-surface">
+              <span data-design-text-token="headline-md">Voorgesteld</span>
+            </h2>
+          </div>
+
+          <!-- Featured Suggested Mix Card -->
+          <div class="dyn-surface-low bg-dark-surface-container-low rounded-xl p-gutter-md flex items-center justify-between gap-gutter-md">
+            <div class="flex items-center gap-gutter-md min-w-0">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrBRfZ87I0rzFyLy7hMpdjjsVWX-CzsjopThm6RR4B3Hzi_fC86nEdJHyTrLLyFu_KuNXxebPKqPytKm1xP6wM02LZPTtPommKzgoitnRZAGAQ1CQ8W99mAeROTV8ZhY2baWvmAspGOxehzSEFfSxl_rhwsoaDLmoo9kmwF6PWiVuJvMvpBxYYH0DVFiAkjGOIVRc-ixc4IWUMRNmddr5xDN2ZqnIPvM4EtJlYfTrAjUESRTwxLoDR-RuAGJ" alt="Warme Avondmix" class="w-16 h-16 rounded-lg object-cover shrink-0">
+              <div class="min-w-0 flex flex-col gap-gutter-xs">
+                <span data-design-text-token="title-md" class="font-title text-title-md text-dark-on-surface truncate">Warme Avondmix</span>
+                <span data-design-text-token="body-md" class="dyn-muted-text font-body text-body-md text-dark-on-surface-variant text-pretty">Rustige akoestische sessies en warme synths</span>
+              </div>
+            </div>
+            <button type="button" data-track-idx="4" aria-label="Speel Warme Avondmix" class="recent-card dyn-primary-bg inline-flex items-center justify-center w-12 h-12 rounded-md bg-dark-primary text-dark-on-primary shrink-0 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+              <span class="material-symbols-outlined text-2xl" style="font-variation-settings: &#39;FILL&#39; 1;">play_arrow</span>
+            </button>
+          </div>
+
+          <!-- Suggested Tracks List -->
+          <!-- COMPONENT: list-two-line -->
+          <ul data-component-id="list-two-line" data-component-type="list" data-component-variant="two-line" class="flex flex-col gap-gutter-sm">
+            <li>
+              <button type="button" data-track-idx="3" class="recent-card w-full dyn-surface-low bg-dark-surface-container-low rounded-lg p-2.5 flex items-center justify-between gap-gutter-md text-left hover:bg-dark-surface-container-high active:scale-95 transition-transform duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+                <div class="flex items-center gap-gutter-md min-w-0">
+                  <img src="https://lh3.googleusercontent.com/aida/ALJJyrDrE9u4QuPc-zMg40vuGJJPT_uGuFir6O5h_KzHH9uc8fafVZ7KciYkmFfMhEkErbU4oxIIfQcLiH_TXrNG6TCSnjaS1HD2UyIA60c5LkwQqQ4Cdztsxki67asO5-pm8d-Pmh2f0ayTVEWFrDPRHfxTye1MNvV_CXSKkSIRjbYDf-7SIdXC4txT_IpGEt2UeEp73_4kQ3tiekvRyDRaVuBDMvSMfuH4cjLm37jet-PNfVmz1uJC8ZrX" alt="Morning Dew" class="w-12 h-12 rounded-md object-cover shrink-0">
+                  <div class="min-w-0 flex flex-col">
+                    <span data-design-text-token="title-md" class="font-title text-title-md text-dark-on-surface truncate">Morning Dew</span>
+                    <span data-design-text-token="label-sm" class="dyn-muted-text font-label text-label-sm text-dark-on-surface-variant truncate">Luma Collective</span>
+                  </div>
+                </div>
+                <div class="flex items-center gap-gutter-sm shrink-0">
+                  <span data-design-text-token="mono-sm" class="dyn-muted-text font-mono text-mono-sm text-dark-on-surface-variant tabular-nums">3:45</span>
+                  <span class="dyn-surface-high inline-flex items-center justify-center w-9 h-9 rounded-md bg-dark-surface-container-high text-dark-on-surface">
+                    <span class="material-symbols-outlined text-lg" style="font-variation-settings: &#39;FILL&#39; 1;">play_arrow</span>
+                  </span>
+                </div>
+              </button>
+            </li>
+
+            <li>
+              <button type="button" data-track-idx="4" class="recent-card w-full dyn-surface-low bg-dark-surface-container-low rounded-lg p-2.5 flex items-center justify-between gap-gutter-md text-left hover:bg-dark-surface-container-high active:scale-95 transition-transform duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+                <div class="flex items-center gap-gutter-md min-w-0">
+                  <img src="https://lh3.googleusercontent.com/aida/ALJJyrBRfZ87I0rzFyLy7hMpdjjsVWX-CzsjopThm6RR4B3Hzi_fC86nEdJHyTrLLyFu_KuNXxebPKqPytKm1xP6wM02LZPTtPommKzgoitnRZAGAQ1CQ8W99mAeROTV8ZhY2baWvmAspGOxehzSEFfSxl_rhwsoaDLmoo9kmwF6PWiVuJvMvpBxYYH0DVFiAkjGOIVRc-ixc4IWUMRNmddr5xDN2ZqnIPvM4EtJlYfTrAjUESRTwxLoDR-RuAGJ" alt="Amber Horizon" class="w-12 h-12 rounded-md object-cover shrink-0">
+                  <div class="min-w-0 flex flex-col">
+                    <span data-design-text-token="title-md" class="font-title text-title-md text-dark-on-surface truncate">Amber Horizon</span>
+                    <span data-design-text-token="label-sm" class="dyn-muted-text font-label text-label-sm text-dark-on-surface-variant truncate">Soren &amp; Kade</span>
+                  </div>
+                </div>
+                <div class="flex items-center gap-gutter-sm shrink-0">
+                  <span data-design-text-token="mono-sm" class="dyn-muted-text font-mono text-mono-sm text-dark-on-surface-variant tabular-nums">4:12</span>
+                  <span class="dyn-surface-high inline-flex items-center justify-center w-9 h-9 rounded-md bg-dark-surface-container-high text-dark-on-surface">
+                    <span class="material-symbols-outlined text-lg" style="font-variation-settings: &#39;FILL&#39; 1;">play_arrow</span>
+                  </span>
+                </div>
+              </button>
+            </li>
+
+            <li>
+              <button type="button" data-track-idx="2" class="recent-card w-full dyn-surface-low bg-dark-surface-container-low rounded-lg p-2.5 flex items-center justify-between gap-gutter-md text-left hover:bg-dark-surface-container-high active:scale-95 transition-transform duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+                <div class="flex items-center gap-gutter-md min-w-0">
+                  <img src="https://lh3.googleusercontent.com/aida/ALJJyrBcpLQdTStMuoxK_HoR9-WzZccppb--AcZ8WxYokwKeaY0k9UEtKKuV5HIHUUX3fAB8B_zmeFtPVXwhzerd6lx1AGfxqXS5TkpPWiMC4o7DrSPgJi3XnxW4KiGrnEBLQwGZ55RCK-CY2rK8V4cLJh7LuJNd70jPwO2caFiyokq7PJO8zEezqIDnibZWXevdlAIO6dIDIfICmW5zdQGE93B12X-MWG2B0UMY8UkER1IjddyNc82-3cNGAeA" alt="Deep Current" class="w-12 h-12 rounded-md object-cover shrink-0">
+                  <div class="min-w-0 flex flex-col">
+                    <span data-design-text-token="title-md" class="font-title text-title-md text-dark-on-surface truncate">Deep Current</span>
+                    <span data-design-text-token="label-sm" class="dyn-muted-text font-label text-label-sm text-dark-on-surface-variant truncate">Nora Vesper</span>
+                  </div>
+                </div>
+                <div class="flex items-center gap-gutter-sm shrink-0">
+                  <span data-design-text-token="mono-sm" class="dyn-muted-text font-mono text-mono-sm text-dark-on-surface-variant tabular-nums">3:51</span>
+                  <span class="dyn-surface-high inline-flex items-center justify-center w-9 h-9 rounded-md bg-dark-surface-container-high text-dark-on-surface">
+                    <span class="material-symbols-outlined text-lg" style="font-variation-settings: &#39;FILL&#39; 1;">play_arrow</span>
+                  </span>
+                </div>
+              </button>
+            </li>
+          </ul>
+        </section>
+
+      </main>
+
+      <!-- Persistent Collapsed Mini-Player Bar (Tap to open full player; no up arrow) -->
+      <div class="fixed bottom-0 inset-x-0 z-20 flex justify-center pointer-events-none">
+        <div class="w-full max-w-md p-gutter-md pointer-events-auto">
+          <div class="dyn-surface-low bg-dark-surface-container-low rounded-lg p-gutter-sm pr-gutter-md shadow-xl flex items-center justify-between gap-gutter-md border border-dark-outline-variant">
+            <a href="../now-playing/NowPlaying.html" aria-label="Open speler" class="flex items-center gap-gutter-md min-w-0 flex-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary rounded-md">
+              <img id="miniCover" src="https://lh3.googleusercontent.com/aida/ALJJyrDlJ_6A0Eh1WQx_1yN8I9G9BWvPNOsHj6Fz_7279Q_Aly1-QVwhhhMKFytKqP8MX8Uo9gC_BajSelWa8evzy0blk-vqvJ6slmM4GLDhI7IIM4FOHH65vI4iziENzCovrCeBmLNgT4igRAR1VSzED9mEvZFp4-zzsV50PSraQ4P-eSxUtSVRou2Jc7S1D-facae-Jyh7ktTMIg7QXeHwBZmOBvM3ARIZTyfob8s2BUG-PtVVQvbrxXE3_w" alt="Midnight Fern cover" class="w-12 h-12 rounded-sm object-cover shrink-0">
+              <div class="min-w-0 flex flex-col">
+                <span id="miniTitle" data-design-text-token="title-md" class="font-title text-title-md text-dark-on-surface truncate">Midnight Fern</span>
+                <span id="miniArtist" data-design-text-token="label-sm" class="dyn-muted-text font-label text-label-sm text-dark-on-surface-variant truncate">Solis &amp; The Pines</span>
+              </div>
+            </a>
+
+            <div class="flex items-center gap-1 shrink-0">
+              <button id="miniPrevBtn" type="button" aria-label="Vorig nummer" class="dyn-surface-high dyn-tonal-bg inline-flex items-center justify-center w-9 h-10 rounded-l-md rounded-r-sm bg-dark-surface-container-high text-dark-on-surface hover:bg-dark-surface-container-highest active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+                <span class="material-symbols-outlined text-xl" style="font-variation-settings: &#39;FILL&#39; 1;">skip_previous</span>
+              </button>
+              <button id="miniPlayPauseBtn" type="button" aria-label="Afspelen of pauzeren" class="dyn-primary-bg inline-flex items-center justify-center w-10 h-10 rounded-md bg-dark-primary text-dark-on-primary active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+                <span id="miniPlayPauseIcon" class="material-symbols-outlined text-xl" style="font-variation-settings: &#39;FILL&#39; 1;">pause</span>
+              </button>
+              <button id="miniNextBtn" type="button" aria-label="Volgend nummer" class="dyn-surface-high dyn-tonal-bg inline-flex items-center justify-center w-9 h-10 rounded-r-md rounded-l-sm bg-dark-surface-container-high text-dark-on-surface hover:bg-dark-surface-container-highest active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+                <span class="material-symbols-outlined text-xl" style="font-variation-settings: &#39;FILL&#39; 1;">skip_next</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <script data-stitch-original-script="569ef0d506c981cf===../../images/cover_sage_fern.jpg|||7fe9412410db10fa===../../images/cover_terracotta_dunes.jpg|||621de2795bd161b5===../../images/cover_cobalt_tide.jpg|||d24172ac41df1281===../../images/cover_moss_mist.jpg|||2c4a6c0477e91555===../../images/cover_amber_vinyl.jpg">
+    (function () {
+      const tracks = [
+        {
+          title: 'Midnight Fern',
+          artist: 'Solis & The Pines',
+          cover: 'https://lh3.googleusercontent.com/aida/ALJJyrDlJ_6A0Eh1WQx_1yN8I9G9BWvPNOsHj6Fz_7279Q_Aly1-QVwhhhMKFytKqP8MX8Uo9gC_BajSelWa8evzy0blk-vqvJ6slmM4GLDhI7IIM4FOHH65vI4iziENzCovrCeBmLNgT4igRAR1VSzED9mEvZFp4-zzsV50PSraQ4P-eSxUtSVRou2Jc7S1D-facae-Jyh7ktTMIg7QXeHwBZmOBvM3ARIZTyfob8s2BUG-PtVVQvbrxXE3_w',
+          theme: 'sage'
+        },
+        {
+          title: 'Terracotta Dunes',
+          artist: 'Kaito & Maris',
+          cover: 'https://lh3.googleusercontent.com/aida/ALJJyrCJAYu--t4d-5X5QABV3rIjwwtoMGZ7nemLeo_7XX42_Rde9ZYTxUJhz-amDVTN3tE__YZmgfkkCY28k9FHUAbk4QvHGLz7Zp-f9wTd_On7bmoFjnwU_InMDHIKrLdsrY42gJtfnIP2V2XeMCwzTp39EJe_IlKqj6BWJfEEUDJG7uH4IK8wG-6mTzUjDfVrVH0MTaLL5I9ydlCR7g8WNyB6zJso1iTGTW6wsacNGW2Kr9YHWnVutM1hzMyfSKxUJS4',
+          theme: 'terracotta'
+        },
+        {
+          title: 'Cobalt Tide',
+          artist: 'Nora Vesper',
+          cover: 'https://lh3.googleusercontent.com/aida/ALJJyrBcpLQdTStMuoxK_HoR9-WzZccppb--AcZ8WxYokwKeaY0k9UEtKKuV5HIHUUX3fAB8B_zmeFtPVXwhzerd6lx1AGfxqXS5TkpPWiMC4o7DrSPgJi3XnxW4KiGrnEBLQwGZ55RCK-CY2rK8V4cLJh7LuJNd70jPwO2caFiyokq7PJO8zEezqIDnibZWXevdlAIO6dIDIfICmW5zdQGE93B12X-MWG2B0UMY8UkER1IjddyNc82-3cNGAeA',
+          theme: 'cobalt'
+        },
+        {
+          title: 'Moss & Mist',
+          artist: 'Elio Vermeer',
+          cover: 'https://lh3.googleusercontent.com/aida/ALJJyrDrE9u4QuPc-zMg40vuGJJPT_uGuFir6O5h_KzHH9uc8fafVZ7KciYkmFfMhEkErbU4oxIIfQcLiH_TXrNG6TCSnjaS1HD2UyIA60c5LkwQqQ4Cdztsxki67asO5-pm8d-Pmh2f0ayTVEWFrDPRHfxTye1MNvV_CXSKkSIRjbYDf-7SIdXC4txT_IpGEt2UeEp73_4kQ3tiekvRyDRaVuBDMvSMfuH4cjLm37jet-PNfVmz1uJC8ZrX',
+          theme: 'sage'
+        },
+        {
+          title: 'Warme Avondmix',
+          artist: 'Cadence Selectie',
+          cover: 'https://lh3.googleusercontent.com/aida/ALJJyrBRfZ87I0rzFyLy7hMpdjjsVWX-CzsjopThm6RR4B3Hzi_fC86nEdJHyTrLLyFu_KuNXxebPKqPytKm1xP6wM02LZPTtPommKzgoitnRZAGAQ1CQ8W99mAeROTV8ZhY2baWvmAspGOxehzSEFfSxl_rhwsoaDLmoo9kmwF6PWiVuJvMvpBxYYH0DVFiAkjGOIVRc-ixc4IWUMRNmddr5xDN2ZqnIPvM4EtJlYfTrAjUESRTwxLoDR-RuAGJ',
+          theme: 'terracotta'
+        }
+      ];
+
+      let currentIdx = 0;
+      let isPlaying = true;
+
+      const appRoot = document.getElementById('appRoot');
+      const miniCover = document.getElementById('miniCover');
+      const miniTitle = document.getElementById('miniTitle');
+      const miniArtist = document.getElementById('miniArtist');
+      const miniPrevBtn = document.getElementById('miniPrevBtn');
+      const miniPlayPauseBtn = document.getElementById('miniPlayPauseBtn');
+      const miniPlayPauseIcon = document.getElementById('miniPlayPauseIcon');
+      const miniNextBtn = document.getElementById('miniNextBtn');
+
+      function renderMiniPlayer() {
+        const track = tracks[currentIdx];
+        appRoot.setAttribute('data-cover-theme', track.theme);
+        miniCover.src = track.cover;
+        miniCover.alt = track.title + ' cover';
+        miniTitle.textContent = track.title;
+        miniArtist.textContent = track.artist;
+      }
+
+      miniPlayPauseBtn.addEventListener('click', function () {
+        isPlaying = !isPlaying;
+        miniPlayPauseIcon.textContent = isPlaying ? 'pause' : 'play_arrow';
+      });
+
+      miniPrevBtn.addEventListener('click', function () {
+        currentIdx = (currentIdx - 1 + tracks.length) % tracks.length;
+        renderMiniPlayer();
+      });
+
+      miniNextBtn.addEventListener('click', function () {
+        currentIdx = (currentIdx + 1) % tracks.length;
+        renderMiniPlayer();
+      });
+
+      document.querySelectorAll('.recent-card').forEach(function (card) {
+        card.addEventListener('click', function () {
+          const idx = Number(card.getAttribute('data-track-idx'));
+          if (!Number.isNaN(idx) && tracks[idx]) {
+            currentIdx = idx;
+            isPlaying = true;
+            miniPlayPauseIcon.textContent = 'pause';
+            renderMiniPlayer();
+          }
+        });
+      });
+    })();
+  </script>
+
+
+</body></html>
+
+<!-- Playlists -->
+<!DOCTYPE html><html lang="nl"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Playlists — Cadence</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'accent': '#74C69D',
+        'light-primary': '#0F5238',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#2D6A4F',
+        'light-on-primary-container': '#A8E7C5',
+        'light-secondary': '#4C6357',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#CFE9D8',
+        'light-on-secondary-container': '#526A5C',
+        'light-tertiary': '#713638',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#8D4D4E',
+        'light-on-tertiary-container': '#FFCFCE',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F8FAF6',
+        'light-on-background': '#191C1A',
+        'light-surface': '#F8FAF6',
+        'light-surface-dim': '#D8DBD7',
+        'light-surface-bright': '#F8FAF6',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F2F4F0',
+        'light-surface-container': '#ECEEEA',
+        'light-surface-container-high': '#E7E9E5',
+        'light-surface-container-highest': '#E1E3DF',
+        'light-on-surface': '#191C1A',
+        'light-surface-variant': '#DBE5DD',
+        'light-on-surface-variant': '#404943',
+        'light-outline': '#707973',
+        'light-outline-variant': '#BFC9C1',
+        'light-inverse-surface': '#2E312F',
+        'light-inverse-on-surface': '#EFF1ED',
+        'light-inverse-primary': '#95D4B3',
+        'dark-primary': '#95D4B3',
+        'dark-on-primary': '#003824',
+        'dark-primary-container': '#2D6A4F',
+        'dark-on-primary-container': '#A8E7C5',
+        'dark-secondary': '#B3CCBD',
+        'dark-on-secondary': '#1F352A',
+        'dark-secondary-container': '#354C3F',
+        'dark-on-secondary-container': '#A2BBAC',
+        'dark-tertiary': '#FFB3B3',
+        'dark-on-tertiary': '#541F22',
+        'dark-tertiary-container': '#8D4D4E',
+        'dark-on-tertiary-container': '#FFCFCE',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#111412',
+        'dark-on-background': '#E1E3DF',
+        'dark-surface': '#111412',
+        'dark-surface-dim': '#111412',
+        'dark-surface-bright': '#373A37',
+        'dark-surface-container-lowest': '#0C0F0D',
+        'dark-surface-container-low': '#191C1A',
+        'dark-surface-container': '#1D201E',
+        'dark-surface-container-high': '#272B28',
+        'dark-surface-container-highest': '#323633',
+        'dark-on-surface': '#E1E3DF',
+        'dark-surface-variant': '#404943',
+        'dark-on-surface-variant': '#BFC9C1',
+        'dark-outline': '#8A938C',
+        'dark-outline-variant': '#404943',
+        'dark-inverse-surface': '#E1E3DF',
+        'dark-inverse-on-surface': '#2E312F',
+        'dark-inverse-primary': '#2C694E',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '28px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'palette-shift': '350ms',
+        'sheet-enter': '280ms',
+        'sheet-exit': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'palette-shift': '0ms',
+        'sheet-enter': '0ms',
+        'sheet-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'palette-shift': 'cubic-bezier(0.2, 0, 0, 1)',
+        'sheet-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'sheet-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@500;600;700&amp;family=Spline+Sans+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+
+    .home-shell {
+      transition: background-color 350ms cubic-bezier(0.2, 0, 0, 1), color 350ms cubic-bezier(0.2, 0, 0, 1);
+    }
+    .dyn-primary-bg,
+    .dyn-tonal-bg {
+      will-change: transform;
+      transition: background-color 350ms cubic-bezier(0.2, 0, 0, 1), color 350ms cubic-bezier(0.2, 0, 0, 1), transform 140ms cubic-bezier(0.2, 0, 0, 1);
+    }
+
+    [data-cover-theme="sage"] .home-shell {
+      background-color: #131D17 !important;
+      color: #E4EDE7 !important;
+    }
+    [data-cover-theme="sage"] .dyn-surface-low {
+      background-color: #1B2921 !important;
+    }
+    [data-cover-theme="sage"] .dyn-surface-high {
+      background-color: #24362B !important;
+    }
+    [data-cover-theme="sage"] .dyn-tonal-active {
+      background-color: #2E4B3B !important;
+      color: #B9F3D2 !important;
+    }
+    [data-cover-theme="sage"] .dyn-muted-text {
+      color: #A8BDB1 !important;
+    }
+  </style>
+</head>
+<body class="bg-dark-surface text-dark-on-surface font-body antialiased selection:bg-dark-secondary-container selection:text-dark-on-secondary-container">
+
+  <div id="appRoot" data-cover-theme="sage" class="min-h-[884px] w-full flex justify-center bg-dark-surface" data-stitch-vh="min-h-[884px]===min-h-screen">
+    <div class="home-shell relative w-full max-w-md min-h-[884px] bg-dark-surface text-dark-on-surface flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+      <!-- Main Scrollable Content -->
+      <main class="flex-1 flex flex-col gap-gutter-lg px-page-margin pt-gutter-lg pb-28">
+
+        <!-- Top Header (Shared Shell) -->
+        <header class="flex items-center justify-between gap-gutter-md">
+          <div class="flex flex-col gap-gutter-xs">
+            <span data-design-text-token="label-sm" class="dyn-muted-text font-label text-label-sm text-dark-on-surface-variant">Jouw bibliotheek</span>
+            <h1 class="font-headline text-headline-lg text-dark-on-surface">
+              <span data-design-text-token="headline-lg">Playlists</span>
+            </h1>
+          </div>
+
+          <nav aria-label="Hoofdnavigatie" class="flex items-center gap-gutter-xs">
+            <a href="../home/Home.html" aria-label="Home" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" class="dyn-tonal-bg inline-flex items-center justify-center w-10 h-10 rounded-md text-dark-on-surface hover:bg-dark-surface-container-high active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+              <span class="material-symbols-outlined text-xl">home</span>
+            </a>
+            <a href="../search/Search.html" aria-label="Zoeken" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" class="dyn-tonal-bg inline-flex items-center justify-center w-10 h-10 rounded-md text-dark-on-surface hover:bg-dark-surface-container-high active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+              <span class="material-symbols-outlined text-xl">search</span>
+            </a>
+            <a href="Playlists.html" aria-label="Playlists" aria-current="page" data-component-id="button-icon-active" data-component-type="button" data-component-variant="icon" class="dyn-tonal-bg dyn-tonal-active inline-flex items-center justify-center w-10 h-10 rounded-md bg-dark-secondary-container text-dark-on-secondary-container active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+              <span class="material-symbols-outlined text-xl" style="font-variation-settings: &#39;FILL&#39; 1;">library_music</span>
+            </a>
+            <a href="../settings/Settings.html" aria-label="Instellingen" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" class="dyn-tonal-bg inline-flex items-center justify-center w-10 h-10 rounded-md text-dark-on-surface hover:bg-dark-surface-container-high active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+              <span class="material-symbols-outlined text-xl">settings</span>
+            </a>
+            <div class="w-5 h-10 flex items-center justify-center">
+              <span class="w-3 h-3 rounded-full dyn-primary-bg bg-dark-primary" title="Dynamische coverkleur actief"></span>
+            </div>
+          </nav>
+        </header>
+
+        <!-- Create New Playlist Action + Inline Input -->
+        <section aria-label="Nieuwe playlist maken" class="flex flex-col gap-gutter-sm">
+          <div class="flex items-center justify-between gap-gutter-sm">
+            <span data-design-text-token="label-lg" class="dyn-muted-text font-label text-label-lg text-dark-on-surface-variant">4 playlists</span>
+            <button id="toggleNewPlaylistBtn" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="dyn-primary-bg inline-flex items-center gap-gutter-xs rounded-lg bg-dark-primary text-dark-on-primary px-4 py-2.5 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+              <span class="material-symbols-outlined text-lg" aria-hidden="true">add</span>
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">Nieuwe playlist</span>
+            </button>
+          </div>
+
+          <form id="newPlaylistForm" hidden class="dyn-surface-low bg-dark-surface-container-low rounded-lg p-gutter-sm flex items-center gap-gutter-sm border border-dark-outline-variant">
+            <input id="newPlaylistInput" type="text" placeholder="Naam van playlist..." class="flex-1 min-w-0 bg-transparent border-0 text-dark-on-surface placeholder:text-dark-on-surface-variant font-body text-body-md focus:ring-0">
+            <button type="submit" class="dyn-primary-bg inline-flex items-center justify-center rounded-md bg-dark-primary text-dark-on-primary px-4 py-2 font-label text-label-lg active:scale-95">
+              <span data-design-text-token="label-lg">Maken</span>
+            </button>
+          </form>
+        </section>
+
+        <!-- Playlists Grid -->
+        <section aria-labelledby="playlistsGridTitle" class="flex flex-col gap-gutter-md">
+          <h2 id="playlistsGridTitle" class="font-headline text-headline-md text-dark-on-surface">
+            <span data-design-text-token="headline-md">Opgeslagen playlists</span>
+          </h2>
+
+          <div id="playlistsGrid" class="grid grid-cols-2 gap-gutter-md">
+            <!-- Populated & interactive -->
+          </div>
+        </section>
+
+      </main>
+
+      <!-- Persistent Collapsed Mini-Player Bar -->
+      <div class="fixed bottom-0 inset-x-0 z-20 flex justify-center pointer-events-none">
+        <div class="w-full max-w-md p-gutter-md pointer-events-auto">
+          <div class="dyn-surface-low bg-dark-surface-container-low rounded-lg p-gutter-sm pr-gutter-md shadow-xl flex items-center justify-between gap-gutter-md border border-dark-outline-variant">
+            <a href="../now-playing/NowPlaying.html" aria-label="Open speler" class="flex items-center gap-gutter-md min-w-0 flex-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary rounded-md">
+              <img id="miniCover" src="https://lh3.googleusercontent.com/aida/ALJJyrDlJ_6A0Eh1WQx_1yN8I9G9BWvPNOsHj6Fz_7279Q_Aly1-QVwhhhMKFytKqP8MX8Uo9gC_BajSelWa8evzy0blk-vqvJ6slmM4GLDhI7IIM4FOHH65vI4iziENzCovrCeBmLNgT4igRAR1VSzED9mEvZFp4-zzsV50PSraQ4P-eSxUtSVRou2Jc7S1D-facae-Jyh7ktTMIg7QXeHwBZmOBvM3ARIZTyfob8s2BUG-PtVVQvbrxXE3_w" alt="Midnight Fern cover" class="w-12 h-12 rounded-sm object-cover shrink-0">
+              <div class="min-w-0 flex flex-col">
+                <span id="miniTitle" data-design-text-token="title-md" class="font-title text-title-md text-dark-on-surface truncate">Midnight Fern</span>
+                <span id="miniArtist" data-design-text-token="label-sm" class="dyn-muted-text font-label text-label-sm text-dark-on-surface-variant truncate">Solis &amp; The Pines</span>
+              </div>
+            </a>
+
+            <div class="flex items-center gap-1 shrink-0">
+              <button id="miniPrevBtn" type="button" aria-label="Vorig nummer" class="dyn-surface-high dyn-tonal-bg inline-flex items-center justify-center w-9 h-10 rounded-l-md rounded-r-sm bg-dark-surface-container-high text-dark-on-surface hover:bg-dark-surface-container-highest active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+                <span class="material-symbols-outlined text-xl" style="font-variation-settings: &#39;FILL&#39; 1;">skip_previous</span>
+              </button>
+              <button id="miniPlayPauseBtn" type="button" aria-label="Afspelen of pauzeren" class="dyn-primary-bg inline-flex items-center justify-center w-10 h-10 rounded-md bg-dark-primary text-dark-on-primary active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+                <span id="miniPlayPauseIcon" class="material-symbols-outlined text-xl" style="font-variation-settings: &#39;FILL&#39; 1;">pause</span>
+              </button>
+              <button id="miniNextBtn" type="button" aria-label="Volgend nummer" class="dyn-surface-high dyn-tonal-bg inline-flex items-center justify-center w-9 h-10 rounded-r-md rounded-l-sm bg-dark-surface-container-high text-dark-on-surface hover:bg-dark-surface-container-highest active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+                <span class="material-symbols-outlined text-xl" style="font-variation-settings: &#39;FILL&#39; 1;">skip_next</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <script data-stitch-original-script="569ef0d506c981cf===../../images/cover_sage_fern.jpg|||2c4a6c0477e91555===../../images/cover_amber_vinyl.jpg|||621de2795bd161b5===../../images/cover_cobalt_tide.jpg|||d24172ac41df1281===../../images/cover_moss_mist.jpg|||7fe9412410db10fa===../../images/cover_terracotta_dunes.jpg">
+    (function () {
+      const playlists = [
+        { name: 'Sunday Drift', count: 14, duration: '52 min', cover: 'https://lh3.googleusercontent.com/aida/ALJJyrDlJ_6A0Eh1WQx_1yN8I9G9BWvPNOsHj6Fz_7279Q_Aly1-QVwhhhMKFytKqP8MX8Uo9gC_BajSelWa8evzy0blk-vqvJ6slmM4GLDhI7IIM4FOHH65vI4iziENzCovrCeBmLNgT4igRAR1VSzED9mEvZFp4-zzsV50PSraQ4P-eSxUtSVRou2Jc7S1D-facae-Jyh7ktTMIg7QXeHwBZmOBvM3ARIZTyfob8s2BUG-PtVVQvbrxXE3_w' },
+        { name: 'Avondrust', count: 9, duration: '34 min', cover: 'https://lh3.googleusercontent.com/aida/ALJJyrBRfZ87I0rzFyLy7hMpdjjsVWX-CzsjopThm6RR4B3Hzi_fC86nEdJHyTrLLyFu_KuNXxebPKqPytKm1xP6wM02LZPTtPommKzgoitnRZAGAQ1CQ8W99mAeROTV8ZhY2baWvmAspGOxehzSEFfSxl_rhwsoaDLmoo9kmwF6PWiVuJvMvpBxYYH0DVFiAkjGOIVRc-ixc4IWUMRNmddr5xDN2ZqnIPvM4EtJlYfTrAjUESRTwxLoDR-RuAGJ' },
+        { name: 'Diep Focus', count: 18, duration: '1 u 12 min', cover: 'https://lh3.googleusercontent.com/aida/ALJJyrBcpLQdTStMuoxK_HoR9-WzZccppb--AcZ8WxYokwKeaY0k9UEtKKuV5HIHUUX3fAB8B_zmeFtPVXwhzerd6lx1AGfxqXS5TkpPWiMC4o7DrSPgJi3XnxW4KiGrnEBLQwGZ55RCK-CY2rK8V4cLJh7LuJNd70jPwO2caFiyokq7PJO8zEezqIDnibZWXevdlAIO6dIDIfICmW5zdQGE93B12X-MWG2B0UMY8UkER1IjddyNc82-3cNGAeA' },
+        { name: 'Ochtendmist', count: 11, duration: '41 min', cover: 'https://lh3.googleusercontent.com/aida/ALJJyrDrE9u4QuPc-zMg40vuGJJPT_uGuFir6O5h_KzHH9uc8fafVZ7KciYkmFfMhEkErbU4oxIIfQcLiH_TXrNG6TCSnjaS1HD2UyIA60c5LkwQqQ4Cdztsxki67asO5-pm8d-Pmh2f0ayTVEWFrDPRHfxTye1MNvV_CXSKkSIRjbYDf-7SIdXC4txT_IpGEt2UeEp73_4kQ3tiekvRyDRaVuBDMvSMfuH4cjLm37jet-PNfVmz1uJC8ZrX' }
+      ];
+
+      const grid = document.getElementById('playlistsGrid');
+      const toggleBtn = document.getElementById('toggleNewPlaylistBtn');
+      const form = document.getElementById('newPlaylistForm');
+      const input = document.getElementById('newPlaylistInput');
+      const miniCover = document.getElementById('miniCover');
+      const miniTitle = document.getElementById('miniTitle');
+      const miniArtist = document.getElementById('miniArtist');
+      const miniPlayPauseBtn = document.getElementById('miniPlayPauseBtn');
+      const miniPlayPauseIcon = document.getElementById('miniPlayPauseIcon');
+      let isPlaying = true;
+
+      function renderPlaylists() {
+        grid.innerHTML = '';
+        playlists.forEach(function (pl) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'dyn-surface-low dyn-tonal-bg bg-dark-surface-container-low rounded-xl p-2.5 flex flex-col gap-gutter-sm text-left hover:bg-dark-surface-container-high active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary';
+          btn.innerHTML =
+            '<div class="w-full aspect-square rounded-lg overflow-hidden bg-dark-surface-container-high">' +
+              '<img src="' + pl.cover + '" alt="' + pl.name + '" class="w-full h-full object-cover">' +
+            '</div>' +
+            '<div class="min-w-0 flex flex-col gap-0.5 px-1">' +
+              '<span data-design-text-token="title-md" class="font-title text-title-md text-dark-on-surface truncate">' + pl.name + '</span>' +
+              '<span data-design-text-token="label-sm" class="dyn-muted-text font-label text-label-sm text-dark-on-surface-variant truncate">' + pl.count + ' nummers • ' + pl.duration + '</span>' +
+            '</div>';
+          btn.addEventListener('click', function () {
+            miniCover.src = pl.cover;
+            miniTitle.textContent = pl.name;
+            miniArtist.textContent = pl.count + ' nummers';
+          });
+          grid.appendChild(btn);
+        });
+      }
+
+      toggleBtn.addEventListener('click', function () {
+        form.hidden = !form.hidden;
+        if (!form.hidden) input.focus();
+      });
+
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        const name = input.value.trim();
+        if (!name) return;
+        playlists.unshift({
+          name: name,
+          count: 1,
+          duration: '4 min',
+          cover: 'https://lh3.googleusercontent.com/aida/ALJJyrCJAYu--t4d-5X5QABV3rIjwwtoMGZ7nemLeo_7XX42_Rde9ZYTxUJhz-amDVTN3tE__YZmgfkkCY28k9FHUAbk4QvHGLz7Zp-f9wTd_On7bmoFjnwU_InMDHIKrLdsrY42gJtfnIP2V2XeMCwzTp39EJe_IlKqj6BWJfEEUDJG7uH4IK8wG-6mTzUjDfVrVH0MTaLL5I9ydlCR7g8WNyB6zJso1iTGTW6wsacNGW2Kr9YHWnVutM1hzMyfSKxUJS4'
+        });
+        input.value = '';
+        form.hidden = true;
+        renderPlaylists();
+      });
+
+      miniPlayPauseBtn.addEventListener('click', function () {
+        isPlaying = !isPlaying;
+        miniPlayPauseIcon.textContent = isPlaying ? 'pause' : 'play_arrow';
+      });
+
+      renderPlaylists();
+    })();
+  </script>
+
+
+</body></html>
+
+<!-- Search -->
+<!DOCTYPE html><html lang="nl"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Search — Cadence</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'accent': '#74C69D',
+        'light-primary': '#0F5238',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#2D6A4F',
+        'light-on-primary-container': '#A8E7C5',
+        'light-secondary': '#4C6357',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#CFE9D8',
+        'light-on-secondary-container': '#526A5C',
+        'light-tertiary': '#713638',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#8D4D4E',
+        'light-on-tertiary-container': '#FFCFCE',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F8FAF6',
+        'light-on-background': '#191C1A',
+        'light-surface': '#F8FAF6',
+        'light-surface-dim': '#D8DBD7',
+        'light-surface-bright': '#F8FAF6',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F2F4F0',
+        'light-surface-container': '#ECEEEA',
+        'light-surface-container-high': '#E7E9E5',
+        'light-surface-container-highest': '#E1E3DF',
+        'light-on-surface': '#191C1A',
+        'light-surface-variant': '#DBE5DD',
+        'light-on-surface-variant': '#404943',
+        'light-outline': '#707973',
+        'light-outline-variant': '#BFC9C1',
+        'light-inverse-surface': '#2E312F',
+        'light-inverse-on-surface': '#EFF1ED',
+        'light-inverse-primary': '#95D4B3',
+        'dark-primary': '#95D4B3',
+        'dark-on-primary': '#003824',
+        'dark-primary-container': '#2D6A4F',
+        'dark-on-primary-container': '#A8E7C5',
+        'dark-secondary': '#B3CCBD',
+        'dark-on-secondary': '#1F352A',
+        'dark-secondary-container': '#354C3F',
+        'dark-on-secondary-container': '#A2BBAC',
+        'dark-tertiary': '#FFB3B3',
+        'dark-on-tertiary': '#541F22',
+        'dark-tertiary-container': '#8D4D4E',
+        'dark-on-tertiary-container': '#FFCFCE',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#111412',
+        'dark-on-background': '#E1E3DF',
+        'dark-surface': '#111412',
+        'dark-surface-dim': '#111412',
+        'dark-surface-bright': '#373A37',
+        'dark-surface-container-lowest': '#0C0F0D',
+        'dark-surface-container-low': '#191C1A',
+        'dark-surface-container': '#1D201E',
+        'dark-surface-container-high': '#272B28',
+        'dark-surface-container-highest': '#323633',
+        'dark-on-surface': '#E1E3DF',
+        'dark-surface-variant': '#404943',
+        'dark-on-surface-variant': '#BFC9C1',
+        'dark-outline': '#8A938C',
+        'dark-outline-variant': '#404943',
+        'dark-inverse-surface': '#E1E3DF',
+        'dark-inverse-on-surface': '#2E312F',
+        'dark-inverse-primary': '#2C694E',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '28px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'palette-shift': '350ms',
+        'sheet-enter': '280ms',
+        'sheet-exit': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'palette-shift': '0ms',
+        'sheet-enter': '0ms',
+        'sheet-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'palette-shift': 'cubic-bezier(0.2, 0, 0, 1)',
+        'sheet-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'sheet-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@500;600;700&amp;family=Spline+Sans+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+
+    .home-shell {
+      transition: background-color 350ms cubic-bezier(0.2, 0, 0, 1), color 350ms cubic-bezier(0.2, 0, 0, 1);
+    }
+    .dyn-primary-bg,
+    .dyn-tonal-bg {
+      will-change: transform;
+      transition: background-color 350ms cubic-bezier(0.2, 0, 0, 1), color 350ms cubic-bezier(0.2, 0, 0, 1), transform 140ms cubic-bezier(0.2, 0, 0, 1);
+    }
+
+    [data-cover-theme="sage"] .home-shell {
+      background-color: #131D17 !important;
+      color: #E4EDE7 !important;
+    }
+    [data-cover-theme="sage"] .dyn-surface-low {
+      background-color: #1B2921 !important;
+    }
+    [data-cover-theme="sage"] .dyn-surface-high {
+      background-color: #24362B !important;
+    }
+    [data-cover-theme="sage"] .dyn-tonal-active {
+      background-color: #2E4B3B !important;
+      color: #B9F3D2 !important;
+    }
+    [data-cover-theme="sage"] .dyn-muted-text {
+      color: #A8BDB1 !important;
+    }
+  </style>
+</head>
+<body class="bg-dark-surface text-dark-on-surface font-body antialiased selection:bg-dark-secondary-container selection:text-dark-on-secondary-container">
+
+  <div id="appRoot" data-cover-theme="sage" class="min-h-[884px] w-full flex justify-center bg-dark-surface" data-stitch-vh="min-h-[884px]===min-h-screen">
+    <div class="home-shell relative w-full max-w-md min-h-[884px] bg-dark-surface text-dark-on-surface flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+      <!-- Main Scrollable Content -->
+      <main class="flex-1 flex flex-col gap-gutter-lg px-page-margin pt-gutter-lg pb-28">
+
+        <!-- Top Header (Shared Shell) -->
+        <header class="flex items-center justify-between gap-gutter-md">
+          <div class="flex flex-col gap-gutter-xs">
+            <span data-design-text-token="label-sm" class="dyn-muted-text font-label text-label-sm text-dark-on-surface-variant">Ontdek muziek</span>
+            <h1 class="font-headline text-headline-lg text-dark-on-surface">
+              <span data-design-text-token="headline-lg">Zoeken</span>
+            </h1>
+          </div>
+
+          <nav aria-label="Hoofdnavigatie" class="flex items-center gap-gutter-xs">
+            <a href="../home/Home.html" aria-label="Home" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" class="dyn-tonal-bg inline-flex items-center justify-center w-10 h-10 rounded-md text-dark-on-surface hover:bg-dark-surface-container-high active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+              <span class="material-symbols-outlined text-xl">home</span>
+            </a>
+            <a href="Search.html" aria-label="Zoeken" aria-current="page" data-component-id="button-icon-active" data-component-type="button" data-component-variant="icon" class="dyn-tonal-bg dyn-tonal-active inline-flex items-center justify-center w-10 h-10 rounded-md bg-dark-secondary-container text-dark-on-secondary-container active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+              <span class="material-symbols-outlined text-xl" style="font-variation-settings: &#39;FILL&#39; 1;">search</span>
+            </a>
+            <a href="../playlists/Playlists.html" aria-label="Playlists" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" class="dyn-tonal-bg inline-flex items-center justify-center w-10 h-10 rounded-md text-dark-on-surface hover:bg-dark-surface-container-high active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+              <span class="material-symbols-outlined text-xl">library_music</span>
+            </a>
+            <a href="../settings/Settings.html" aria-label="Instellingen" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" class="dyn-tonal-bg inline-flex items-center justify-center w-10 h-10 rounded-md text-dark-on-surface hover:bg-dark-surface-container-high active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+              <span class="material-symbols-outlined text-xl">settings</span>
+            </a>
+            <div class="w-5 h-10 flex items-center justify-center">
+              <span class="w-3 h-3 rounded-full dyn-primary-bg bg-dark-primary" title="Dynamische coverkleur actief"></span>
+            </div>
+          </nav>
+        </header>
+
+        <!-- Search Input -->
+        <div class="dyn-surface-low bg-dark-surface-container-low rounded-lg px-gutter-md py-2.5 flex items-center gap-gutter-sm border border-dark-outline-variant focus-within:ring-2 focus-within:ring-dark-primary">
+          <span class="material-symbols-outlined text-xl text-dark-on-surface-variant" aria-hidden="true">search</span>
+          <input id="searchInput" type="search" placeholder="Nummers, artiesten of playlists..." aria-label="Zoek nummers, artiesten of playlists" class="flex-1 min-w-0 bg-transparent border-0 text-dark-on-surface placeholder:text-dark-on-surface-variant font-body text-body-md focus:ring-0 p-0">
+        </div>
+
+        <!-- Mood & Genre Grid -->
+        <section aria-labelledby="moodsTitle" class="flex flex-col gap-gutter-md">
+          <h2 id="moodsTitle" class="font-headline text-headline-md text-dark-on-surface">
+            <span data-design-text-token="headline-md">Sfeer &amp; genres</span>
+          </h2>
+
+          <div class="grid grid-cols-2 gap-gutter-sm">
+            <button type="button" data-filter="Akoestisch" class="mood-btn dyn-surface-low dyn-tonal-bg bg-dark-surface-container-low rounded-lg p-gutter-md flex items-center justify-between text-left hover:bg-dark-surface-container-high active:scale-95">
+              <span data-design-text-token="title-md" class="font-title text-title-md text-dark-on-surface">Akoestisch</span>
+              <span class="material-symbols-outlined text-xl text-dark-primary" aria-hidden="true">music_note</span>
+            </button>
+            <button type="button" data-filter="Ambient" class="mood-btn dyn-surface-low dyn-tonal-bg bg-dark-surface-container-low rounded-lg p-gutter-md flex items-center justify-between text-left hover:bg-dark-surface-container-high active:scale-95">
+              <span data-design-text-token="title-md" class="font-title text-title-md text-dark-on-surface">Ambient</span>
+              <span class="material-symbols-outlined text-xl text-dark-primary" aria-hidden="true">graphic_eq</span>
+            </button>
+            <button type="button" data-filter="Avond" class="mood-btn dyn-surface-low dyn-tonal-bg bg-dark-surface-container-low rounded-lg p-gutter-md flex items-center justify-between text-left hover:bg-dark-surface-container-high active:scale-95">
+              <span data-design-text-token="title-md" class="font-title text-title-md text-dark-on-surface">Avondrust</span>
+              <span class="material-symbols-outlined text-xl text-dark-primary" aria-hidden="true">bedtime</span>
+            </button>
+            <button type="button" data-filter="Focus" class="mood-btn dyn-surface-low dyn-tonal-bg bg-dark-surface-container-low rounded-lg p-gutter-md flex items-center justify-between text-left hover:bg-dark-surface-container-high active:scale-95">
+              <span data-design-text-token="title-md" class="font-title text-title-md text-dark-on-surface">Diep Focus</span>
+              <span class="material-symbols-outlined text-xl text-dark-primary" aria-hidden="true">headphones</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- Search Results / Recent Searches -->
+        <section aria-labelledby="resultsTitle" class="flex flex-col gap-gutter-md">
+          <h2 id="resultsTitle" class="font-headline text-headline-md text-dark-on-surface">
+            <span data-design-text-token="headline-md">Snelle resultaten</span>
+          </h2>
+
+          <ul id="searchResultsList" class="flex flex-col gap-gutter-sm">
+            <!-- Populated by script -->
+          </ul>
+        </section>
+
+      </main>
+
+      <!-- Persistent Collapsed Mini-Player Bar -->
+      <div class="fixed bottom-0 inset-x-0 z-20 flex justify-center pointer-events-none">
+        <div class="w-full max-w-md p-gutter-md pointer-events-auto">
+          <div class="dyn-surface-low bg-dark-surface-container-low rounded-lg p-gutter-sm pr-gutter-md shadow-xl flex items-center justify-between gap-gutter-md border border-dark-outline-variant">
+            <a href="../now-playing/NowPlaying.html" aria-label="Open speler" class="flex items-center gap-gutter-md min-w-0 flex-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary rounded-md">
+              <img id="miniCover" src="https://lh3.googleusercontent.com/aida/ALJJyrDlJ_6A0Eh1WQx_1yN8I9G9BWvPNOsHj6Fz_7279Q_Aly1-QVwhhhMKFytKqP8MX8Uo9gC_BajSelWa8evzy0blk-vqvJ6slmM4GLDhI7IIM4FOHH65vI4iziENzCovrCeBmLNgT4igRAR1VSzED9mEvZFp4-zzsV50PSraQ4P-eSxUtSVRou2Jc7S1D-facae-Jyh7ktTMIg7QXeHwBZmOBvM3ARIZTyfob8s2BUG-PtVVQvbrxXE3_w" alt="Midnight Fern cover" class="w-12 h-12 rounded-sm object-cover shrink-0">
+              <div class="min-w-0 flex flex-col">
+                <span id="miniTitle" data-design-text-token="title-md" class="font-title text-title-md text-dark-on-surface truncate">Midnight Fern</span>
+                <span id="miniArtist" data-design-text-token="label-sm" class="dyn-muted-text font-label text-label-sm text-dark-on-surface-variant truncate">Solis &amp; The Pines</span>
+              </div>
+            </a>
+
+            <div class="flex items-center gap-1 shrink-0">
+              <button id="miniPrevBtn" type="button" aria-label="Vorig nummer" class="dyn-surface-high dyn-tonal-bg inline-flex items-center justify-center w-9 h-10 rounded-l-md rounded-r-sm bg-dark-surface-container-high text-dark-on-surface hover:bg-dark-surface-container-highest active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+                <span class="material-symbols-outlined text-xl" style="font-variation-settings: &#39;FILL&#39; 1;">skip_previous</span>
+              </button>
+              <button id="miniPlayPauseBtn" type="button" aria-label="Afspelen of pauzeren" class="dyn-primary-bg inline-flex items-center justify-center w-10 h-10 rounded-md bg-dark-primary text-dark-on-primary active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+                <span id="miniPlayPauseIcon" class="material-symbols-outlined text-xl" style="font-variation-settings: &#39;FILL&#39; 1;">pause</span>
+              </button>
+              <button id="miniNextBtn" type="button" aria-label="Volgend nummer" class="dyn-surface-high dyn-tonal-bg inline-flex items-center justify-center w-9 h-10 rounded-r-md rounded-l-sm bg-dark-surface-container-high text-dark-on-surface hover:bg-dark-surface-container-highest active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+                <span class="material-symbols-outlined text-xl" style="font-variation-settings: &#39;FILL&#39; 1;">skip_next</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <script data-stitch-original-script="569ef0d506c981cf===../../images/cover_sage_fern.jpg|||7fe9412410db10fa===../../images/cover_terracotta_dunes.jpg|||621de2795bd161b5===../../images/cover_cobalt_tide.jpg|||d24172ac41df1281===../../images/cover_moss_mist.jpg|||2c4a6c0477e91555===../../images/cover_amber_vinyl.jpg">
+    (function () {
+      const catalog = [
+        { title: 'Midnight Fern', artist: 'Solis & The Pines', tag: 'Akoestisch', duration: '3:58', cover: 'https://lh3.googleusercontent.com/aida/ALJJyrDlJ_6A0Eh1WQx_1yN8I9G9BWvPNOsHj6Fz_7279Q_Aly1-QVwhhhMKFytKqP8MX8Uo9gC_BajSelWa8evzy0blk-vqvJ6slmM4GLDhI7IIM4FOHH65vI4iziENzCovrCeBmLNgT4igRAR1VSzED9mEvZFp4-zzsV50PSraQ4P-eSxUtSVRou2Jc7S1D-facae-Jyh7ktTMIg7QXeHwBZmOBvM3ARIZTyfob8s2BUG-PtVVQvbrxXE3_w' },
+        { title: 'Terracotta Dunes', artist: 'Kaito & Maris', tag: 'Ambient', duration: '3:34', cover: 'https://lh3.googleusercontent.com/aida/ALJJyrCJAYu--t4d-5X5QABV3rIjwwtoMGZ7nemLeo_7XX42_Rde9ZYTxUJhz-amDVTN3tE__YZmgfkkCY28k9FHUAbk4QvHGLz7Zp-f9wTd_On7bmoFjnwU_InMDHIKrLdsrY42gJtfnIP2V2XeMCwzTp39EJe_IlKqj6BWJfEEUDJG7uH4IK8wG-6mTzUjDfVrVH0MTaLL5I9ydlCR7g8WNyB6zJso1iTGTW6wsacNGW2Kr9YHWnVutM1hzMyfSKxUJS4' },
+        { title: 'Cobalt Tide', artist: 'Nora Vesper', tag: 'Focus', duration: '4:22', cover: 'https://lh3.googleusercontent.com/aida/ALJJyrBcpLQdTStMuoxK_HoR9-WzZccppb--AcZ8WxYokwKeaY0k9UEtKKuV5HIHUUX3fAB8B_zmeFtPVXwhzerd6lx1AGfxqXS5TkpPWiMC4o7DrSPgJi3XnxW4KiGrnEBLQwGZ55RCK-CY2rK8V4cLJh7LuJNd70jPwO2caFiyokq7PJO8zEezqIDnibZWXevdlAIO6dIDIfICmW5zdQGE93B12X-MWG2B0UMY8UkER1IjddyNc82-3cNGAeA' },
+        { title: 'Moss & Mist', artist: 'Elio Vermeer', tag: 'Avond', duration: '3:45', cover: 'https://lh3.googleusercontent.com/aida/ALJJyrDrE9u4QuPc-zMg40vuGJJPT_uGuFir6O5h_KzHH9uc8fafVZ7KciYkmFfMhEkErbU4oxIIfQcLiH_TXrNG6TCSnjaS1HD2UyIA60c5LkwQqQ4Cdztsxki67asO5-pm8d-Pmh2f0ayTVEWFrDPRHfxTye1MNvV_CXSKkSIRjbYDf-7SIdXC4txT_IpGEt2UeEp73_4kQ3tiekvRyDRaVuBDMvSMfuH4cjLm37jet-PNfVmz1uJC8ZrX' },
+        { title: 'Amber Horizon', artist: 'Soren & Kade', tag: 'Avond', duration: '4:12', cover: 'https://lh3.googleusercontent.com/aida/ALJJyrBRfZ87I0rzFyLy7hMpdjjsVWX-CzsjopThm6RR4B3Hzi_fC86nEdJHyTrLLyFu_KuNXxebPKqPytKm1xP6wM02LZPTtPommKzgoitnRZAGAQ1CQ8W99mAeROTV8ZhY2baWvmAspGOxehzSEFfSxl_rhwsoaDLmoo9kmwF6PWiVuJvMvpBxYYH0DVFiAkjGOIVRc-ixc4IWUMRNmddr5xDN2ZqnIPvM4EtJlYfTrAjUESRTwxLoDR-RuAGJ' }
+      ];
+
+      const searchInput = document.getElementById('searchInput');
+      const resultsList = document.getElementById('searchResultsList');
+      const miniCover = document.getElementById('miniCover');
+      const miniTitle = document.getElementById('miniTitle');
+      const miniArtist = document.getElementById('miniArtist');
+      const miniPlayPauseBtn = document.getElementById('miniPlayPauseBtn');
+      const miniPlayPauseIcon = document.getElementById('miniPlayPauseIcon');
+      let isPlaying = true;
+
+      function renderResults(query) {
+        const q = (query || '').trim().toLowerCase();
+        const items = q
+          ? catalog.filter(function (item) {
+              return item.title.toLowerCase().includes(q) ||
+                item.artist.toLowerCase().includes(q) ||
+                item.tag.toLowerCase().includes(q);
+            })
+          : catalog.slice(0, 3);
+
+        resultsList.innerHTML = '';
+        items.forEach(function (item) {
+          const li = document.createElement('li');
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'w-full dyn-surface-low bg-dark-surface-container-low rounded-lg p-2.5 flex items-center justify-between gap-gutter-md text-left hover:bg-dark-surface-container-high active:scale-95 transition-transform duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary';
+          btn.innerHTML =
+            '<div class="flex items-center gap-gutter-md min-w-0">' +
+              '<img src="' + item.cover + '" alt="' + item.title + '" class="w-12 h-12 rounded-md object-cover shrink-0">' +
+              '<div class="min-w-0 flex flex-col">' +
+                '<span data-design-text-token="title-md" class="font-title text-title-md text-dark-on-surface truncate">' + item.title + '</span>' +
+                '<span data-design-text-token="label-sm" class="dyn-muted-text font-label text-label-sm text-dark-on-surface-variant truncate">' + item.artist + '</span>' +
+              '</div>' +
+            '</div>' +
+            '<span data-design-text-token="mono-sm" class="dyn-muted-text font-mono text-mono-sm text-dark-on-surface-variant tabular-nums shrink-0">' + item.duration + '</span>';
+
+          btn.addEventListener('click', function () {
+            miniCover.src = item.cover;
+            miniTitle.textContent = item.title;
+            miniArtist.textContent = item.artist;
+          });
+
+          li.appendChild(btn);
+          resultsList.appendChild(li);
+        });
+      }
+
+      searchInput.addEventListener('input', function () {
+        renderResults(searchInput.value);
+      });
+
+      document.querySelectorAll('.mood-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          const tag = btn.getAttribute('data-filter');
+          searchInput.value = tag;
+          renderResults(tag);
+        });
+      });
+
+      miniPlayPauseBtn.addEventListener('click', function () {
+        isPlaying = !isPlaying;
+        miniPlayPauseIcon.textContent = isPlaying ? 'pause' : 'play_arrow';
+      });
+
+      renderResults('');
+    })();
+  </script>
+
+
+</body></html>
+
+<!-- Settings -->
+<!DOCTYPE html><html lang="nl"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Settings — Cadence</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'accent': '#74C69D',
+        'light-primary': '#0F5238',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#2D6A4F',
+        'light-on-primary-container': '#A8E7C5',
+        'light-secondary': '#4C6357',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#CFE9D8',
+        'light-on-secondary-container': '#526A5C',
+        'light-tertiary': '#713638',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#8D4D4E',
+        'light-on-tertiary-container': '#FFCFCE',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F8FAF6',
+        'light-on-background': '#191C1A',
+        'light-surface': '#F8FAF6',
+        'light-surface-dim': '#D8DBD7',
+        'light-surface-bright': '#F8FAF6',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F2F4F0',
+        'light-surface-container': '#ECEEEA',
+        'light-surface-container-high': '#E7E9E5',
+        'light-surface-container-highest': '#E1E3DF',
+        'light-on-surface': '#191C1A',
+        'light-surface-variant': '#DBE5DD',
+        'light-on-surface-variant': '#404943',
+        'light-outline': '#707973',
+        'light-outline-variant': '#BFC9C1',
+        'light-inverse-surface': '#2E312F',
+        'light-inverse-on-surface': '#EFF1ED',
+        'light-inverse-primary': '#95D4B3',
+        'dark-primary': '#95D4B3',
+        'dark-on-primary': '#003824',
+        'dark-primary-container': '#2D6A4F',
+        'dark-on-primary-container': '#A8E7C5',
+        'dark-secondary': '#B3CCBD',
+        'dark-on-secondary': '#1F352A',
+        'dark-secondary-container': '#354C3F',
+        'dark-on-secondary-container': '#A2BBAC',
+        'dark-tertiary': '#FFB3B3',
+        'dark-on-tertiary': '#541F22',
+        'dark-tertiary-container': '#8D4D4E',
+        'dark-on-tertiary-container': '#FFCFCE',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#111412',
+        'dark-on-background': '#E1E3DF',
+        'dark-surface': '#111412',
+        'dark-surface-dim': '#111412',
+        'dark-surface-bright': '#373A37',
+        'dark-surface-container-lowest': '#0C0F0D',
+        'dark-surface-container-low': '#191C1A',
+        'dark-surface-container': '#1D201E',
+        'dark-surface-container-high': '#272B28',
+        'dark-surface-container-highest': '#323633',
+        'dark-on-surface': '#E1E3DF',
+        'dark-surface-variant': '#404943',
+        'dark-on-surface-variant': '#BFC9C1',
+        'dark-outline': '#8A938C',
+        'dark-outline-variant': '#404943',
+        'dark-inverse-surface': '#E1E3DF',
+        'dark-inverse-on-surface': '#2E312F',
+        'dark-inverse-primary': '#2C694E',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '28px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'palette-shift': '350ms',
+        'sheet-enter': '280ms',
+        'sheet-exit': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'palette-shift': '0ms',
+        'sheet-enter': '0ms',
+        'sheet-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'palette-shift': 'cubic-bezier(0.2, 0, 0, 1)',
+        'sheet-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'sheet-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@500;600;700&amp;family=Spline+Sans+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+
+    .home-shell {
+      transition: background-color 350ms cubic-bezier(0.2, 0, 0, 1), color 350ms cubic-bezier(0.2, 0, 0, 1);
+    }
+    .dyn-primary-bg,
+    .dyn-tonal-bg {
+      will-change: transform;
+      transition: background-color 350ms cubic-bezier(0.2, 0, 0, 1), color 350ms cubic-bezier(0.2, 0, 0, 1), transform 140ms cubic-bezier(0.2, 0, 0, 1);
+    }
+
+    [data-cover-theme="sage"] .home-shell {
+      background-color: #131D17 !important;
+      color: #E4EDE7 !important;
+    }
+    [data-cover-theme="sage"] .dyn-surface-low {
+      background-color: #1B2921 !important;
+    }
+    [data-cover-theme="sage"] .dyn-surface-high {
+      background-color: #24362B !important;
+    }
+    [data-cover-theme="sage"] .dyn-tonal-active {
+      background-color: #2E4B3B !important;
+      color: #B9F3D2 !important;
+    }
+    [data-cover-theme="sage"] .dyn-muted-text {
+      color: #A8BDB1 !important;
+    }
+  </style>
+</head>
+<body class="bg-dark-surface text-dark-on-surface font-body antialiased selection:bg-dark-secondary-container selection:text-dark-on-secondary-container">
+
+  <div id="appRoot" data-cover-theme="sage" class="min-h-[884px] w-full flex justify-center bg-dark-surface" data-stitch-vh="min-h-[884px]===min-h-screen">
+    <div class="home-shell relative w-full max-w-md min-h-[884px] bg-dark-surface text-dark-on-surface flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+      <!-- Main Scrollable Content -->
+      <main class="flex-1 flex flex-col gap-gutter-lg px-page-margin pt-gutter-lg pb-28">
+
+        <!-- Top Header (Shared Shell) -->
+        <header class="flex items-center justify-between gap-gutter-md">
+          <div class="flex flex-col gap-gutter-xs">
+            <span data-design-text-token="label-sm" class="dyn-muted-text font-label text-label-sm text-dark-on-surface-variant">Voorkeuren</span>
+            <h1 class="font-headline text-headline-lg text-dark-on-surface">
+              <span data-design-text-token="headline-lg">Instellingen</span>
+            </h1>
+          </div>
+
+          <nav aria-label="Hoofdnavigatie" class="flex items-center gap-gutter-xs">
+            <a href="../home/Home.html" aria-label="Home" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" class="dyn-tonal-bg inline-flex items-center justify-center w-10 h-10 rounded-md text-dark-on-surface hover:bg-dark-surface-container-high active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+              <span class="material-symbols-outlined text-xl">home</span>
+            </a>
+            <a href="../search/Search.html" aria-label="Zoeken" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" class="dyn-tonal-bg inline-flex items-center justify-center w-10 h-10 rounded-md text-dark-on-surface hover:bg-dark-surface-container-high active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+              <span class="material-symbols-outlined text-xl">search</span>
+            </a>
+            <a href="../playlists/Playlists.html" aria-label="Playlists" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" class="dyn-tonal-bg inline-flex items-center justify-center w-10 h-10 rounded-md text-dark-on-surface hover:bg-dark-surface-container-high active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+              <span class="material-symbols-outlined text-xl">library_music</span>
+            </a>
+            <a href="Settings.html" aria-label="Instellingen" aria-current="page" data-component-id="button-icon-active" data-component-type="button" data-component-variant="icon" class="dyn-tonal-bg dyn-tonal-active inline-flex items-center justify-center w-10 h-10 rounded-md bg-dark-secondary-container text-dark-on-secondary-container active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+              <span class="material-symbols-outlined text-xl" style="font-variation-settings: &#39;FILL&#39; 1;">settings</span>
+            </a>
+            <div class="w-5 h-10 flex items-center justify-center">
+              <span class="w-3 h-3 rounded-full dyn-primary-bg bg-dark-primary" title="Dynamische coverkleur actief"></span>
+            </div>
+          </nav>
+        </header>
+
+        <!-- Section 1: Afspelen & geluid -->
+        <section aria-labelledby="audioTitle" class="flex flex-col gap-gutter-sm">
+          <h2 id="audioTitle" class="font-headline text-headline-md text-dark-on-surface">
+            <span data-design-text-token="headline-md">Afspelen &amp; geluid</span>
+          </h2>
+
+          <div class="dyn-surface-low bg-dark-surface-container-low rounded-xl p-2 flex flex-col gap-1">
+            <!-- Toggle Row 1 -->
+            <div class="flex items-center justify-between gap-gutter-md px-3 py-2.5 rounded-lg">
+              <div class="min-w-0 flex flex-col">
+                <span data-design-text-token="title-md" class="font-title text-title-md text-dark-on-surface">Crossfade</span>
+                <span data-design-text-token="label-sm" class="dyn-muted-text font-label text-label-sm text-dark-on-surface-variant">Vloeiende overgang van 3 seconden</span>
+              </div>
+              <button type="button" role="switch" aria-checked="true" aria-label="Crossfade" class="setting-toggle relative inline-flex items-center w-12 h-7 rounded-md bg-dark-primary p-1 transition-colors duration-state-change shrink-0">
+                <span class="toggle-thumb w-5 h-5 rounded-sm bg-dark-on-primary translate-x-5 transition-transform duration-state-change"></span>
+              </button>
+            </div>
+
+            <!-- Toggle Row 2 -->
+            <div class="flex items-center justify-between gap-gutter-md px-3 py-2.5 rounded-lg">
+              <div class="min-w-0 flex flex-col">
+                <span data-design-text-token="title-md" class="font-title text-title-md text-dark-on-surface">Hoge audiokwaliteit</span>
+                <span data-design-text-token="label-sm" class="dyn-muted-text font-label text-label-sm text-dark-on-surface-variant">Stream in 320 kbps lossless</span>
+              </div>
+              <button type="button" role="switch" aria-checked="true" aria-label="Hoge audiokwaliteit" class="setting-toggle relative inline-flex items-center w-12 h-7 rounded-md bg-dark-primary p-1 transition-colors duration-state-change shrink-0">
+                <span class="toggle-thumb w-5 h-5 rounded-sm bg-dark-on-primary translate-x-5 transition-transform duration-state-change"></span>
+              </button>
+            </div>
+
+            <!-- Toggle Row 3 -->
+            <div class="flex items-center justify-between gap-gutter-md px-3 py-2.5 rounded-lg">
+              <div class="min-w-0 flex flex-col">
+                <span data-design-text-token="title-md" class="font-title text-title-md text-dark-on-surface">Dynamische coverkleur</span>
+                <span data-design-text-token="label-sm" class="dyn-muted-text font-label text-label-sm text-dark-on-surface-variant">Past donkere tint aan op albumhoes</span>
+              </div>
+              <button type="button" role="switch" aria-checked="true" aria-label="Dynamische coverkleur" class="setting-toggle relative inline-flex items-center w-12 h-7 rounded-md bg-dark-primary p-1 transition-colors duration-state-change shrink-0">
+                <span class="toggle-thumb w-5 h-5 rounded-sm bg-dark-on-primary translate-x-5 transition-transform duration-state-change"></span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Section 2: Downloads & opslag -->
+        <section aria-labelledby="storageTitle" class="flex flex-col gap-gutter-sm">
+          <h2 id="storageTitle" class="font-headline text-headline-md text-dark-on-surface">
+            <span data-design-text-token="headline-md">Downloads &amp; opslag</span>
+          </h2>
+
+          <div class="dyn-surface-low bg-dark-surface-container-low rounded-xl p-2 flex flex-col gap-1">
+            <div class="flex items-center justify-between gap-gutter-md px-3 py-2.5 rounded-lg">
+              <div class="min-w-0 flex flex-col">
+                <span data-design-text-token="title-md" class="font-title text-title-md text-dark-on-surface">Alleen via wifi downloaden</span>
+                <span data-design-text-token="label-sm" class="dyn-muted-text font-label text-label-sm text-dark-on-surface-variant">Bespaar mobiele data</span>
+              </div>
+              <button type="button" role="switch" aria-checked="false" aria-label="Alleen via wifi downloaden" class="setting-toggle relative inline-flex items-center w-12 h-7 rounded-md bg-dark-surface-container-highest p-1 transition-colors duration-state-change shrink-0">
+                <span class="toggle-thumb w-5 h-5 rounded-sm bg-dark-on-surface-variant translate-x-0 transition-transform duration-state-change"></span>
+              </button>
+            </div>
+
+            <div class="flex items-center justify-between gap-gutter-md px-3 py-2.5 rounded-lg">
+              <div class="min-w-0 flex flex-col">
+                <span data-design-text-token="title-md" class="font-title text-title-md text-dark-on-surface">Offline cache</span>
+                <span data-design-text-token="label-sm" class="dyn-muted-text font-label text-label-sm text-dark-on-surface-variant tabular-nums">1,4 GB gebruikt</span>
+              </div>
+              <button type="button" class="dyn-surface-high rounded-md bg-dark-surface-container-high text-dark-on-surface px-4 py-2 font-label text-label-lg hover:bg-dark-surface-container-highest active:scale-95">
+                <span data-design-text-token="label-lg">Wissen</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Section 3: Voorbeeld van alle UI-elementen voor AI -->
+        <section aria-labelledby="uiRefTitle" class="flex flex-col gap-gutter-sm">
+          <div class="dyn-surface-low bg-dark-surface-container-low rounded-xl p-gutter-md flex items-center justify-between gap-gutter-md">
+            <div class="min-w-0 flex flex-col gap-gutter-xs">
+              <h2 id="uiRefTitle" class="font-headline text-headline-md text-dark-on-surface">
+                <span data-design-text-token="headline-md">UI Voorbeelden</span>
+              </h2>
+              <span data-design-text-token="body-md" class="dyn-muted-text font-body text-body-md text-dark-on-surface-variant text-pretty">Alle knoppen, schakelaars en kaarten op één plek</span>
+            </div>
+            <a href="../ui-examples/UIExamples.html" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="dyn-primary-bg inline-flex items-center gap-gutter-xs rounded-lg bg-dark-primary text-dark-on-primary px-4 py-2.5 shrink-0 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">Bekijk</span>
+              <span class="material-symbols-outlined text-lg" aria-hidden="true">arrow_forward</span>
+            </a>
+          </div>
+        </section>
+
+      </main>
+
+      <!-- Persistent Collapsed Mini-Player Bar -->
+      <div class="fixed bottom-0 inset-x-0 z-20 flex justify-center pointer-events-none">
+        <div class="w-full max-w-md p-gutter-md pointer-events-auto">
+          <div class="dyn-surface-low bg-dark-surface-container-low rounded-lg p-gutter-sm pr-gutter-md shadow-xl flex items-center justify-between gap-gutter-md border border-dark-outline-variant">
+            <a href="../now-playing/NowPlaying.html" aria-label="Open speler" class="flex items-center gap-gutter-md min-w-0 flex-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary rounded-md">
+              <img id="miniCover" src="https://lh3.googleusercontent.com/aida/ALJJyrDlJ_6A0Eh1WQx_1yN8I9G9BWvPNOsHj6Fz_7279Q_Aly1-QVwhhhMKFytKqP8MX8Uo9gC_BajSelWa8evzy0blk-vqvJ6slmM4GLDhI7IIM4FOHH65vI4iziENzCovrCeBmLNgT4igRAR1VSzED9mEvZFp4-zzsV50PSraQ4P-eSxUtSVRou2Jc7S1D-facae-Jyh7ktTMIg7QXeHwBZmOBvM3ARIZTyfob8s2BUG-PtVVQvbrxXE3_w" alt="Midnight Fern cover" class="w-12 h-12 rounded-sm object-cover shrink-0">
+              <div class="min-w-0 flex flex-col">
+                <span id="miniTitle" data-design-text-token="title-md" class="font-title text-title-md text-dark-on-surface truncate">Midnight Fern</span>
+                <span id="miniArtist" data-design-text-token="label-sm" class="dyn-muted-text font-label text-label-sm text-dark-on-surface-variant truncate">Solis &amp; The Pines</span>
+              </div>
+            </a>
+
+            <div class="flex items-center gap-1 shrink-0">
+              <button id="miniPrevBtn" type="button" aria-label="Vorig nummer" class="dyn-surface-high dyn-tonal-bg inline-flex items-center justify-center w-9 h-10 rounded-l-md rounded-r-sm bg-dark-surface-container-high text-dark-on-surface hover:bg-dark-surface-container-highest active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+                <span class="material-symbols-outlined text-xl" style="font-variation-settings: &#39;FILL&#39; 1;">skip_previous</span>
+              </button>
+              <button id="miniPlayPauseBtn" type="button" aria-label="Afspelen of pauzeren" class="dyn-primary-bg inline-flex items-center justify-center w-10 h-10 rounded-md bg-dark-primary text-dark-on-primary active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+                <span id="miniPlayPauseIcon" class="material-symbols-outlined text-xl" style="font-variation-settings: &#39;FILL&#39; 1;">pause</span>
+              </button>
+              <button id="miniNextBtn" type="button" aria-label="Volgend nummer" class="dyn-surface-high dyn-tonal-bg inline-flex items-center justify-center w-9 h-10 rounded-r-md rounded-l-sm bg-dark-surface-container-high text-dark-on-surface hover:bg-dark-surface-container-highest active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+                <span class="material-symbols-outlined text-xl" style="font-variation-settings: &#39;FILL&#39; 1;">skip_next</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      document.querySelectorAll('.setting-toggle').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          const isOn = btn.getAttribute('aria-checked') === 'true';
+          const next = !isOn;
+          btn.setAttribute('aria-checked', String(next));
+          const thumb = btn.querySelector('.toggle-thumb');
+          if (next) {
+            btn.classList.add('bg-dark-primary');
+            btn.classList.remove('bg-dark-surface-container-highest');
+            thumb.classList.add('bg-dark-on-primary', 'translate-x-5');
+            thumb.classList.remove('bg-dark-on-surface-variant', 'translate-x-0');
+          } else {
+            btn.classList.remove('bg-dark-primary');
+            btn.classList.add('bg-dark-surface-container-highest');
+            thumb.classList.remove('bg-dark-on-primary', 'translate-x-5');
+            thumb.classList.add('bg-dark-on-surface-variant', 'translate-x-0');
+          }
+        });
+      });
+
+      const miniPlayPauseBtn = document.getElementById('miniPlayPauseBtn');
+      const miniPlayPauseIcon = document.getElementById('miniPlayPauseIcon');
+      let isPlaying = true;
+      miniPlayPauseBtn.addEventListener('click', function () {
+        isPlaying = !isPlaying;
+        miniPlayPauseIcon.textContent = isPlaying ? 'pause' : 'play_arrow';
+      });
+    })();
+  </script>
+
+
+</body></html>
+
+<!-- UI Examples -->
+<!DOCTYPE html><html lang="nl"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>UI Examples — Cadence</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'accent': '#74C69D',
+        'light-primary': '#0F5238',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#2D6A4F',
+        'light-on-primary-container': '#A8E7C5',
+        'light-secondary': '#4C6357',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#CFE9D8',
+        'light-on-secondary-container': '#526A5C',
+        'light-tertiary': '#713638',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#8D4D4E',
+        'light-on-tertiary-container': '#FFCFCE',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F8FAF6',
+        'light-on-background': '#191C1A',
+        'light-surface': '#F8FAF6',
+        'light-surface-dim': '#D8DBD7',
+        'light-surface-bright': '#F8FAF6',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F2F4F0',
+        'light-surface-container': '#ECEEEA',
+        'light-surface-container-high': '#E7E9E5',
+        'light-surface-container-highest': '#E1E3DF',
+        'light-on-surface': '#191C1A',
+        'light-surface-variant': '#DBE5DD',
+        'light-on-surface-variant': '#404943',
+        'light-outline': '#707973',
+        'light-outline-variant': '#BFC9C1',
+        'light-inverse-surface': '#2E312F',
+        'light-inverse-on-surface': '#EFF1ED',
+        'light-inverse-primary': '#95D4B3',
+        'dark-primary': '#95D4B3',
+        'dark-on-primary': '#003824',
+        'dark-primary-container': '#2D6A4F',
+        'dark-on-primary-container': '#A8E7C5',
+        'dark-secondary': '#B3CCBD',
+        'dark-on-secondary': '#1F352A',
+        'dark-secondary-container': '#354C3F',
+        'dark-on-secondary-container': '#A2BBAC',
+        'dark-tertiary': '#FFB3B3',
+        'dark-on-tertiary': '#541F22',
+        'dark-tertiary-container': '#8D4D4E',
+        'dark-on-tertiary-container': '#FFCFCE',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#111412',
+        'dark-on-background': '#E1E3DF',
+        'dark-surface': '#111412',
+        'dark-surface-dim': '#111412',
+        'dark-surface-bright': '#373A37',
+        'dark-surface-container-lowest': '#0C0F0D',
+        'dark-surface-container-low': '#191C1A',
+        'dark-surface-container': '#1D201E',
+        'dark-surface-container-high': '#272B28',
+        'dark-surface-container-highest': '#323633',
+        'dark-on-surface': '#E1E3DF',
+        'dark-surface-variant': '#404943',
+        'dark-on-surface-variant': '#BFC9C1',
+        'dark-outline': '#8A938C',
+        'dark-outline-variant': '#404943',
+        'dark-inverse-surface': '#E1E3DF',
+        'dark-inverse-on-surface': '#2E312F',
+        'dark-inverse-primary': '#2C694E',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '28px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'palette-shift': '350ms',
+        'sheet-enter': '280ms',
+        'sheet-exit': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'palette-shift': '0ms',
+        'sheet-enter': '0ms',
+        'sheet-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'palette-shift': 'cubic-bezier(0.2, 0, 0, 1)',
+        'sheet-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'sheet-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@500;600;700&amp;family=Spline+Sans+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+
+    .home-shell {
+      background-color: #131D17 !important;
+      color: #E4EDE7 !important;
+    }
+    .dyn-surface-low {
+      background-color: #1B2921 !important;
+    }
+    .dyn-surface-high {
+      background-color: #24362B !important;
+    }
+    .dyn-tonal-active {
+      background-color: #2E4B3B !important;
+      color: #B9F3D2 !important;
+    }
+    .dyn-muted-text {
+      color: #A8BDB1 !important;
+    }
+  </style>
+</head>
+<body class="bg-dark-surface text-dark-on-surface font-body antialiased selection:bg-dark-secondary-container selection:text-dark-on-secondary-container">
+
+  <div class="min-h-[884px] w-full flex justify-center bg-dark-surface" data-stitch-vh="min-h-[884px]===min-h-screen">
+    <div class="home-shell relative w-full max-w-md min-h-[884px] bg-dark-surface text-dark-on-surface flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+      <main class="flex-1 flex flex-col gap-gutter-lg px-page-margin pt-gutter-lg pb-gutter-xl">
+
+        <!-- Contextual Header with Back to Settings -->
+        <header class="flex items-center justify-between gap-gutter-md">
+          <div class="flex items-center gap-gutter-sm">
+            <a href="../settings/Settings.html" aria-label="Terug naar instellingen" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" class="inline-flex items-center justify-center w-10 h-10 rounded-md text-dark-on-surface hover:bg-dark-surface-container-high active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+              <span class="material-symbols-outlined text-xl">arrow_back</span>
+            </a>
+            <div class="flex flex-col">
+              <span data-design-text-token="label-sm" class="dyn-muted-text font-label text-label-sm text-dark-on-surface-variant">Referentie voor AI</span>
+              <h1 class="font-headline text-headline-lg text-dark-on-surface">
+                <span data-design-text-token="headline-lg">UI Voorbeelden</span>
+              </h1>
+            </div>
+          </div>
+
+          <div class="w-8 h-10 flex items-center justify-center">
+            <span class="w-3 h-3 rounded-full bg-dark-primary" title="Dynamische coverkleur"></span>
+          </div>
+        </header>
+
+        <!-- 1. Knoppen -->
+        <section aria-labelledby="exButtonsTitle" class="dyn-surface-low bg-dark-surface-container-low rounded-xl p-gutter-md flex flex-col gap-gutter-md">
+          <h2 id="exButtonsTitle" class="font-headline text-headline-md text-dark-on-surface">
+            <span data-design-text-token="headline-md">Knoppen</span>
+          </h2>
+
+          <div class="flex flex-wrap items-center gap-gutter-sm">
+            <button type="button" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="inline-flex items-center gap-gutter-xs rounded-lg bg-dark-primary text-dark-on-primary px-5 py-2.5 font-label text-label-lg active:scale-95">
+              <span class="material-symbols-outlined text-lg" style="font-variation-settings: &#39;FILL&#39; 1;">play_arrow</span>
+              <span data-design-text-token="label-lg">Primair</span>
+            </button>
+
+            <button type="button" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" class="dyn-surface-high inline-flex items-center gap-gutter-sm rounded-md bg-dark-surface-container-high text-dark-on-surface px-5 py-3 hover:bg-dark-surface-container-highest active:scale-95">
+              <span class="material-symbols-outlined text-xl">queue_music</span>
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">Secundair</span>
+            </button>
+
+            <button type="button" data-component-id="button-icon-active" data-component-type="button" data-component-variant="icon" aria-label="Actief icoon" class="dyn-tonal-active inline-flex items-center justify-center w-11 h-11 rounded-md bg-dark-secondary-container text-dark-on-secondary-container active:scale-95">
+              <span class="material-symbols-outlined text-xl">shuffle</span>
+            </button>
+
+            <button type="button" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" aria-label="Ghost icoon" class="inline-flex items-center justify-center w-11 h-11 rounded-md text-dark-on-surface hover:bg-dark-surface-container-high active:scale-95">
+              <span class="material-symbols-outlined text-xl">favorite</span>
+            </button>
+          </div>
+
+          <!-- Connected Transport Cluster -->
+          <div class="flex flex-col gap-gutter-xs">
+            <span data-design-text-token="label-sm" class="dyn-muted-text font-label text-label-sm text-dark-on-surface-variant">Verbonden speler-cluster</span>
+            <div class="flex items-center gap-1">
+              <button type="button" aria-label="Vorige" class="dyn-surface-high inline-flex items-center justify-center w-12 h-12 rounded-l-lg rounded-r-sm bg-dark-surface-container-high text-dark-on-surface active:scale-95">
+                <span class="material-symbols-outlined text-2xl" style="font-variation-settings: &#39;FILL&#39; 1;">skip_previous</span>
+              </button>
+              <button type="button" aria-label="Pauzeren" class="inline-flex items-center justify-center w-16 h-16 rounded-lg bg-dark-primary text-dark-on-primary active:scale-95">
+                <span class="material-symbols-outlined text-3xl" style="font-variation-settings: &#39;FILL&#39; 1;">pause</span>
+              </button>
+              <button type="button" aria-label="Volgende" class="dyn-surface-high inline-flex items-center justify-center w-12 h-12 rounded-r-lg rounded-l-sm bg-dark-surface-container-high text-dark-on-surface active:scale-95">
+                <span class="material-symbols-outlined text-2xl" style="font-variation-settings: &#39;FILL&#39; 1;">skip_next</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. Schakelaars & Chips -->
+        <section aria-labelledby="exTogglesTitle" class="dyn-surface-low bg-dark-surface-container-low rounded-xl p-gutter-md flex flex-col gap-gutter-md">
+          <h2 id="exTogglesTitle" class="font-headline text-headline-md text-dark-on-surface">
+            <span data-design-text-token="headline-md">Schakelaars &amp; chips</span>
+          </h2>
+
+          <div class="flex items-center justify-between gap-gutter-md">
+            <span data-design-text-token="body-md" class="font-body text-body-md text-dark-on-surface">Aan / Uit schakelaar</span>
+            <div class="flex items-center gap-gutter-sm">
+              <button type="button" role="switch" aria-checked="true" aria-label="Voorbeeld aan" class="inline-flex items-center w-12 h-7 rounded-md bg-dark-primary p-1">
+                <span class="w-5 h-5 rounded-sm bg-dark-on-primary translate-x-5"></span>
+              </button>
+              <button type="button" role="switch" aria-checked="false" aria-label="Voorbeeld uit" class="inline-flex items-center w-12 h-7 rounded-md bg-dark-surface-container-highest p-1">
+                <span class="w-5 h-5 rounded-sm bg-dark-on-surface-variant translate-x-0"></span>
+              </button>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-gutter-sm">
+            <span class="dyn-tonal-active inline-flex items-center rounded-md bg-dark-secondary-container text-dark-on-secondary-container px-3.5 py-1.5 font-label text-label-sm">
+              <span data-design-text-token="label-sm">Actieve chip</span>
+            </span>
+            <span class="dyn-surface-high inline-flex items-center rounded-md bg-dark-surface-container-high text-dark-on-surface px-3.5 py-1.5 font-label text-label-sm">
+              <span data-design-text-token="label-sm">Standaard chip</span>
+            </span>
+          </div>
+        </section>
+
+        <!-- 3. Invoerveld & Melding -->
+        <section aria-labelledby="exInputsTitle" class="dyn-surface-low bg-dark-surface-container-low rounded-xl p-gutter-md flex flex-col gap-gutter-md">
+          <h2 id="exInputsTitle" class="font-headline text-headline-md text-dark-on-surface">
+            <span data-design-text-token="headline-md">Invoer &amp; melding</span>
+          </h2>
+
+          <div class="dyn-surface-high bg-dark-surface-container-high rounded-lg px-gutter-md py-2.5 flex items-center gap-gutter-sm border border-dark-outline-variant">
+            <span class="material-symbols-outlined text-xl text-dark-on-surface-variant" aria-hidden="true">search</span>
+            <input type="text" value="Midnight Fern" aria-label="Voorbeeld invoerveld" class="flex-1 min-w-0 bg-transparent border-0 text-dark-on-surface font-body text-body-md focus:ring-0 p-0">
+          </div>
+
+          <div class="dyn-surface-high bg-dark-surface-container-high rounded-lg px-gutter-md py-3 flex items-center justify-between gap-gutter-sm">
+            <div class="flex items-center gap-gutter-sm min-w-0">
+              <span class="material-symbols-outlined text-xl text-dark-primary shrink-0" aria-hidden="true">check_circle</span>
+              <span data-design-text-token="body-md" class="font-body text-body-md text-dark-on-surface truncate">Toegevoegd aan playlist</span>
+            </div>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-dark-primary shrink-0">Melding</span>
+          </div>
+        </section>
+
+        <!-- 4. Lijstrij & Squiggly Balk -->
+        <section aria-labelledby="exRowsTitle" class="dyn-surface-low bg-dark-surface-container-low rounded-xl p-gutter-md flex flex-col gap-gutter-md">
+          <h2 id="exRowsTitle" class="font-headline text-headline-md text-dark-on-surface">
+            <span data-design-text-token="headline-md">Lijstrij &amp; voortgang</span>
+          </h2>
+
+          <div class="dyn-surface-high bg-dark-surface-container-high rounded-lg p-2.5 flex items-center justify-between gap-gutter-md">
+            <div class="flex items-center gap-gutter-md min-w-0">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrDlJ_6A0Eh1WQx_1yN8I9G9BWvPNOsHj6Fz_7279Q_Aly1-QVwhhhMKFytKqP8MX8Uo9gC_BajSelWa8evzy0blk-vqvJ6slmM4GLDhI7IIM4FOHH65vI4iziENzCovrCeBmLNgT4igRAR1VSzED9mEvZFp4-zzsV50PSraQ4P-eSxUtSVRou2Jc7S1D-facae-Jyh7ktTMIg7QXeHwBZmOBvM3ARIZTyfob8s2BUG-PtVVQvbrxXE3_w" alt="Voorbeeld cover" class="w-11 h-11 rounded-md object-cover shrink-0">
+              <div class="min-w-0 flex flex-col">
+                <span data-design-text-token="title-md" class="font-title text-title-md text-dark-on-surface truncate">Midnight Fern</span>
+                <span data-design-text-token="label-sm" class="dyn-muted-text font-label text-label-sm text-dark-on-surface-variant truncate">Solis &amp; The Pines</span>
+              </div>
+            </div>
+            <span data-design-text-token="mono-sm" class="dyn-muted-text font-mono text-mono-sm text-dark-on-surface-variant tabular-nums shrink-0">3:58</span>
+          </div>
+
+          <svg viewBox="0 0 300 24" class="w-full h-6 overflow-visible" aria-label="Voorbeeld voortgangsbalk">
+            <line x1="154" y1="12" x2="296" y2="12" stroke="#404943" stroke-width="3.5" stroke-linecap="round"></line>
+            <path d="M 4 12 Q 22 6 40 12 T 76 12 T 112 12 T 148 12" fill="none" stroke="#95D4B3" stroke-width="3.5" stroke-linecap="round"></path>
+            <rect x="146" y="3" width="5" height="18" rx="2.5" fill="#95D4B3"></rect>
+          </svg>
+        </section>
+
+      </main>
+
+    </div>
+  </div>
+
+
+
+</body></html>

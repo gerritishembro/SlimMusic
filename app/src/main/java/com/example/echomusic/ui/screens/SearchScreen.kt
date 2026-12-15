@@ -1,7 +1,9 @@
 package com.example.echomusic.ui.screens
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,40 +18,35 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Album
 import androidx.compose.material.icons.outlined.Bedtime
-import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Clear
-import androidx.compose.material.icons.outlined.Equalizer
-import androidx.compose.material.icons.outlined.Explore
-import androidx.compose.material.icons.outlined.FitnessCenter
+import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.Headphones
-import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
@@ -60,38 +57,28 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.echomusic.domain.model.CollectionType
 import com.example.echomusic.domain.model.RemoteCollection
-import com.example.echomusic.domain.model.SearchFilter
 import com.example.echomusic.domain.model.Song
 import com.example.echomusic.domain.model.UiState
 import com.example.echomusic.ui.components.ArtworkImage
-import com.example.echomusic.ui.components.HairlineDivider
-import com.example.echomusic.ui.components.SongListItem
 import com.example.echomusic.ui.components.TransparentIconButton
+import com.example.echomusic.ui.components.formatDurationMs
 import com.example.echomusic.ui.components.rememberAppHaptics
-import com.example.echomusic.ui.components.slimCornerAccents
+import com.example.echomusic.ui.components.rememberScrollTickHaptics
 import com.example.echomusic.ui.components.tactileClickable
-import com.example.echomusic.ui.theme.HairlineBorder
 import com.example.echomusic.ui.viewmodel.SearchViewModel
-import kotlinx.coroutines.launch
 
 private data class SlimCategoryTile(
     val title: String,
-    val subtitle: String,
     val query: String,
     val icon: ImageVector
 )
 
 private val browseCategories = listOf(
-    SlimCategoryTile("Top Hits", "Most streamed", "top hits music", Icons.Outlined.Bolt),
-    SlimCategoryTile("Lo-Fi & Chill", "Focus beats", "lofi chill beats", Icons.Outlined.Headphones),
-    SlimCategoryTile("Electronic", "Synth & club", "electronic dance mix", Icons.Outlined.Equalizer),
-    SlimCategoryTile("Hip-Hop", "Bars & bass", "hip hop rap", Icons.Outlined.MusicNote),
-    SlimCategoryTile("Late Night", "Ambient & R&B", "late night rnb", Icons.Outlined.Bedtime),
-    SlimCategoryTile("Workout", "High tempo", "workout energy music", Icons.Outlined.FitnessCenter),
-    SlimCategoryTile("Indie & Rock", "Alternative", "indie alternative rock", Icons.Outlined.Album),
-    SlimCategoryTile("Acoustic", "Unplugged", "acoustic sessions", Icons.Outlined.Explore)
+    SlimCategoryTile("Acoustic", "acoustic sessions", Icons.Outlined.MusicNote),
+    SlimCategoryTile("Ambient", "ambient beats", Icons.Outlined.GraphicEq),
+    SlimCategoryTile("Chill Night", "late night chill", Icons.Outlined.Bedtime),
+    SlimCategoryTile("Deep Focus", "deep focus music", Icons.Outlined.Headphones)
 )
 
 @Composable
@@ -106,204 +93,131 @@ fun SearchScreen(
     onToggleLike: (Song) -> Unit,
     onToggleDownload: (Song) -> Unit,
     onOpenCollection: (RemoteCollection) -> Unit,
+    externalBenQuery: String? = null,
     viewModel: SearchViewModel = hiltViewModel()
 ) {
     val haptics = rememberAppHaptics()
     val query by viewModel.query.collectAsStateWithLifecycle()
-    val selectedFilter by viewModel.selectedFilter.collectAsStateWithLifecycle()
-    val searchHistory by viewModel.searchHistory.collectAsStateWithLifecycle()
+    val quickResults by viewModel.quickResults.collectAsStateWithLifecycle()
     val searchState by viewModel.searchState.collectAsStateWithLifecycle()
     val keyboard = LocalSoftwareKeyboardController.current
+    val browseListState = rememberLazyListState()
     val resultsListState = rememberLazyListState()
-    val scope = rememberCoroutineScope()
+    rememberScrollTickHaptics(browseListState)
+    rememberScrollTickHaptics(resultsListState)
     val accent = MaterialTheme.colorScheme.primary
+
+    LaunchedEffect(externalBenQuery) {
+        if (externalBenQuery != null) {
+            viewModel.onQueryChange(externalBenQuery)
+            keyboard?.hide()
+        }
+    }
 
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(
             modifier = Modifier
                 .widthIn(max = 720.dp)
                 .fillMaxSize()
-                .padding(top = 10.dp)
+                .padding(top = 6.dp)
                 .testTag("search_screen")
         ) {
-            Text(
-                text = "Search",
-                style = MaterialTheme.typography.headlineLarge,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(horizontal = 16.dp)
-            )
-
-            Spacer(Modifier.height(10.dp))
-
-            OutlinedTextField(
-                value = query,
-                onValueChange = viewModel::onQueryChange,
-                placeholder = { Text("Songs, videos, albums, artists, playlists") },
-                leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
-                trailingIcon = {
-                    if (query.isNotEmpty()) {
-                        TransparentIconButton(onClick = { viewModel.onQueryChange("") }) {
-                            Icon(Icons.Outlined.Clear, contentDescription = "Clear search")
-                        }
-                    }
-                },
-                singleLine = true,
-                shape = RoundedCornerShape(14.dp),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(
-                    onSearch = {
-                        haptics.tap()
-                        viewModel.submitSearch()
-                        keyboard?.hide()
-                    }
-                ),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    focusedBorderColor = accent,
-                    unfocusedBorderColor = HairlineBorder
-                ),
+            // Stitch Search Bar: 20dp surfaceContainerLow with 1dp outlineVariant border
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp)
-                    .testTag("search_input")
-            )
-
-            Spacer(Modifier.height(8.dp))
-
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(20.dp))
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                items(SearchFilter.entries) { filter ->
-                    val selected = filter == selectedFilter
-                    FilterChip(
-                        selected = selected,
-                        onClick = {
-                            haptics.tick()
-                            viewModel.selectFilter(filter)
-                        },
-                        shape = RoundedCornerShape(12.dp),
-                        label = { Text(filter.label, style = MaterialTheme.typography.labelLarge) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = accent,
-                            selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                            labelColor = MaterialTheme.colorScheme.onSurface
-                        ),
-                        border = FilterChipDefaults.filterChipBorder(
-                            enabled = true,
-                            selected = selected,
-                            borderColor = HairlineBorder,
-                            selectedBorderColor = accent
-                        ),
-                        modifier = Modifier.testTag("search_filter_${filter.name.lowercase()}")
-                    )
+                Icon(
+                    imageVector = Icons.Outlined.Search,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp)
+                )
+                BasicTextField(
+                    value = query,
+                    onValueChange = viewModel::onQueryChange,
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(
+                        color = MaterialTheme.colorScheme.onSurface
+                    ),
+                    cursorBrush = SolidColor(accent),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(
+                        onSearch = {
+                            haptics.tap()
+                            viewModel.submitSearch()
+                            keyboard?.hide()
+                        }
+                    ),
+                    decorationBox = { inner ->
+                        if (query.isEmpty()) {
+                            Text(
+                                text = "Songs, artists, or playlists...",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        inner()
+                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("search_input")
+                )
+                if (query.isNotEmpty()) {
+                    TransparentIconButton(
+                        onClick = { viewModel.onQueryChange("") },
+                        modifier = Modifier.size(28.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Clear,
+                            contentDescription = "Clear search",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
             }
 
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(14.dp))
 
             if (query.isBlank()) {
                 val categoryRows = browseCategories.chunked(2)
 
                 LazyColumn(
+                    state = browseListState,
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(
                         start = 16.dp,
                         end = 16.dp,
                         top = 4.dp,
-                        bottom = bottomPadding + 20.dp
+                        bottom = bottomPadding + 24.dp
                     ),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    if (searchHistory.isNotEmpty()) {
-                        item {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "Recent Searches",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                                TextButton(
-                                    onClick = {
-                                        haptics.tap()
-                                        viewModel.clearHistory()
-                                    }
-                                ) {
-                                    Text("Clear all")
-                                }
-                            }
-                            HairlineDivider()
-                        }
-
-                        items(searchHistory, key = { it }) { item ->
-                            Column {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .tactileClickable {
-                                            viewModel.submitSearch(item)
-                                            keyboard?.hide()
-                                        }
-                                        .padding(horizontal = 4.dp, vertical = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.History,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(Modifier.width(12.dp))
-                                    Text(
-                                        text = item,
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        modifier = Modifier.weight(1f),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    TransparentIconButton(
-                                        onClick = { viewModel.deleteHistoryItem(item) }
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.Clear,
-                                            contentDescription = "Remove search history item",
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
-                                }
-                                HairlineDivider()
-                            }
-                        }
-                    }
-
-                    item {
+                    item(key = "moods_title") {
                         Text(
-                            text = "Browse Soundscapes",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(top = 4.dp)
+                            text = "Moods & genres",
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                     }
 
-                    // Monochrome charcoal/obsidian category tiles with single dynamic track accent + hairline border
                     items(categoryRows.size, key = { idx -> "cat_row_$idx" }) { rowIdx ->
                         val pair = categoryRows[rowIdx]
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             pair.forEach { cat ->
-                                MonochromeCategoryTile(
+                                StitchCategoryTile(
                                     category = cat,
-                                    accentColor = accent,
                                     onClick = {
                                         viewModel.submitSearch(cat.query)
                                         keyboard?.hide()
@@ -311,6 +225,30 @@ fun SearchScreen(
                                     modifier = Modifier.weight(1f)
                                 )
                             }
+                        }
+                    }
+
+                    if (quickResults.isNotEmpty()) {
+                        item(key = "quick_results_idle_title") {
+                            Text(
+                                text = "Quick results",
+                                style = MaterialTheme.typography.headlineMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.padding(top = 8.dp)
+                            )
+                        }
+
+                        items(quickResults, key = { "idle_quick_${it.id}" }) { song ->
+                            StitchSearchSongRow(
+                                song = song,
+                                isCurrent = song.id == currentSongId,
+                                onClick = { onPlaySingleSong(song) },
+                                onPlayNext = { onPlayNext(song) },
+                                onAddToQueue = { onAddToQueue(song) },
+                                onAddToPlaylist = { onAddToPlaylist(song) },
+                                onToggleLike = { onToggleLike(song) },
+                                onToggleDownload = { onToggleDownload(song) }
+                            )
                         }
                     }
                 }
@@ -323,7 +261,7 @@ fun SearchScreen(
                         ) {
                             CircularProgressIndicator(
                                 color = accent,
-                                strokeWidth = 2.dp,
+                                strokeWidth = 2.5.dp,
                                 modifier = Modifier.size(28.dp)
                             )
                         }
@@ -346,78 +284,29 @@ fun SearchScreen(
 
                     is UiState.Success -> {
                         val results = state.data
-                        val albums = results.collections.filter { it.type == CollectionType.ALBUM }
-                        val artists = results.collections.filter { it.type == CollectionType.ARTIST }
-                        val playlists = results.collections.filter { it.type == CollectionType.PLAYLIST }
-
-                        val sectionAnchors = mutableListOf<Pair<String, Int>>()
-                        var runningIndex = if (selectedFilter == SearchFilter.ALL) 1 else 0
-                        if (results.songs.isNotEmpty()) {
-                            sectionAnchors += "Songs" to runningIndex
-                            runningIndex += 1 + results.songs.size
-                        }
-                        if (albums.isNotEmpty()) {
-                            sectionAnchors += "Albums" to runningIndex
-                            runningIndex += 1 + albums.size
-                        }
-                        if (artists.isNotEmpty()) {
-                            sectionAnchors += "Artists" to runningIndex
-                            runningIndex += 1 + artists.size
-                        }
-                        if (playlists.isNotEmpty()) {
-                            sectionAnchors += "Playlists" to runningIndex
-                            runningIndex += 1 + playlists.size
-                        }
-                        if (results.videos.isNotEmpty()) {
-                            sectionAnchors += "Videos" to runningIndex
-                            runningIndex += 1 + results.videos.size
-                        }
+                        val allTracks = (results.songs + results.videos).distinctBy { it.id }
 
                         LazyColumn(
                             state = resultsListState,
                             modifier = Modifier.fillMaxSize(),
                             contentPadding = PaddingValues(
+                                start = 16.dp,
+                                end = 16.dp,
                                 top = 4.dp,
-                                bottom = bottomPadding + 20.dp
-                            )
+                                bottom = bottomPadding + 24.dp
+                            ),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            if (selectedFilter == SearchFilter.ALL && sectionAnchors.size > 1) {
-                                item(key = "all_section_tabs") {
-                                    LazyRow(
-                                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        items(sectionAnchors) { (label, targetIdx) ->
-                                            Text(
-                                                text = label,
-                                                style = MaterialTheme.typography.labelLarge,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = MaterialTheme.colorScheme.onSurface,
-                                                modifier = Modifier
-                                                    .clip(RoundedCornerShape(10.dp))
-                                                    .background(MaterialTheme.colorScheme.surfaceContainer)
-                                                    .border(1.dp, HairlineBorder, RoundedCornerShape(10.dp))
-                                                    .tactileClickable {
-                                                        scope.launch {
-                                                            resultsListState.animateScrollToItem(targetIdx)
-                                                        }
-                                                    }
-                                                    .padding(horizontal = 12.dp, vertical = 6.dp)
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-
-                            if (results.songs.isNotEmpty()) {
-                                item(key = "header_songs") {
-                                    SectionHeaderRow(
-                                        title = "Songs",
-                                        subtitle = "Most popular"
+                            if (allTracks.isNotEmpty()) {
+                                item(key = "quick_results_title") {
+                                    Text(
+                                        text = "Quick results",
+                                        style = MaterialTheme.typography.headlineMedium,
+                                        color = MaterialTheme.colorScheme.onSurface
                                     )
                                 }
-                                items(results.songs, key = { "song_${it.id}" }) { song ->
-                                    SongListItem(
+                                items(allTracks, key = { "search_song_${it.id}" }) { song ->
+                                    StitchSearchSongRow(
                                         song = song,
                                         isCurrent = song.id == currentSongId,
                                         onClick = {
@@ -428,66 +317,27 @@ fun SearchScreen(
                                         onAddToQueue = { onAddToQueue(song) },
                                         onAddToPlaylist = { onAddToPlaylist(song) },
                                         onToggleLike = { onToggleLike(song) },
-                                        onToggleDownload = { onToggleDownload(song) },
-                                        modifier = Modifier.padding(horizontal = 4.dp)
+                                        onToggleDownload = { onToggleDownload(song) }
                                     )
                                 }
                             }
 
-                            if (albums.isNotEmpty()) {
-                                item(key = "header_albums") {
-                                    SectionHeaderRow(title = "Albums", subtitle = "${albums.size}")
-                                }
-                                items(albums, key = { "album_${it.id}" }) { col ->
-                                    SearchCollectionRow(col = col, onClick = { onOpenCollection(col) })
-                                }
-                            }
-
-                            if (artists.isNotEmpty()) {
-                                item(key = "header_artists") {
-                                    SectionHeaderRow(title = "Artists", subtitle = "${artists.size}")
-                                }
-                                items(artists, key = { "artist_${it.id}" }) { col ->
-                                    SearchCollectionRow(col = col, onClick = { onOpenCollection(col) })
-                                }
-                            }
-
-                            if (playlists.isNotEmpty()) {
-                                item(key = "header_playlists") {
-                                    SectionHeaderRow(title = "Playlists", subtitle = "${playlists.size}")
-                                }
-                                items(playlists, key = { "playlist_${it.id}" }) { col ->
-                                    SearchCollectionRow(col = col, onClick = { onOpenCollection(col) })
-                                }
-                            }
-
-                            if (results.videos.isNotEmpty()) {
-                                item(key = "header_videos") {
-                                    SectionHeaderRow(
-                                        title = "Videos",
-                                        subtitle = "Watch or download"
+                            if (results.collections.isNotEmpty()) {
+                                item(key = "collections_title") {
+                                    Text(
+                                        text = "Playlists & albums",
+                                        style = MaterialTheme.typography.headlineMedium,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.padding(top = 6.dp)
                                     )
                                 }
-                                items(results.videos, key = { "video_${it.id}" }) { video ->
-                                    SongListItem(
-                                        song = video,
-                                        isCurrent = video.id == currentSongId,
-                                        onClick = {
-                                            viewModel.submitSearch()
-                                            onPlaySingleSong(video)
-                                        },
-                                        onPlayNext = { onPlayNext(video) },
-                                        onAddToQueue = { onAddToQueue(video) },
-                                        onAddToPlaylist = { onAddToPlaylist(video) },
-                                        onToggleLike = { onToggleLike(video) },
-                                        onToggleDownload = { onToggleDownload(video) },
-                                        modifier = Modifier.padding(horizontal = 4.dp)
-                                    )
+                                items(results.collections, key = { "col_${it.id}" }) { col ->
+                                    SearchCollectionRow(col = col, onClick = { onOpenCollection(col) })
                                 }
                             }
 
-                            if (results.songs.isEmpty() && results.videos.isEmpty() && results.collections.isEmpty()) {
-                                item {
+                            if (allTracks.isEmpty() && results.collections.isEmpty()) {
+                                item(key = "no_search_results") {
                                     Box(
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -511,74 +361,151 @@ fun SearchScreen(
 }
 
 @Composable
-private fun MonochromeCategoryTile(
+private fun StitchCategoryTile(
     category: SlimCategoryTile,
-    accentColor: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(Color(0xFF131418))
-            .border(1.dp, HairlineBorder, RoundedCornerShape(14.dp))
-            .slimCornerAccents(accentColor = accentColor, enabled = true, length = 8.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
             .tactileClickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 14.dp),
+            .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
+        horizontalArrangement = Arrangement.SpaceBetween
     ) {
+        Text(
+            text = category.title,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+        Spacer(Modifier.width(8.dp))
         Icon(
             imageVector = category.icon,
             contentDescription = null,
-            tint = accentColor,
+            tint = MaterialTheme.colorScheme.primary,
             modifier = Modifier.size(20.dp)
         )
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = category.title,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = category.subtitle,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun SectionHeaderRow(
-    title: String,
-    subtitle: String
+private fun StitchSearchSongRow(
+    song: Song,
+    isCurrent: Boolean,
+    onClick: () -> Unit,
+    onPlayNext: () -> Unit,
+    onAddToQueue: () -> Unit,
+    onAddToPlaylist: () -> Unit,
+    onToggleLike: () -> Unit,
+    onToggleDownload: () -> Unit
 ) {
-    Column(modifier = Modifier.fillMaxWidth()) {
+    val haptics = rememberAppHaptics()
+    var menuExpanded by remember { mutableStateOf(false) }
+
+    Box {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+                .clip(RoundedCornerShape(20.dp))
+                .background(
+                    if (isCurrent) MaterialTheme.colorScheme.secondaryContainer
+                    else MaterialTheme.colorScheme.surfaceContainerLow
+                )
+                .combinedClickable(
+                    onClick = {
+                        haptics.tap()
+                        onClick()
+                    },
+                    onLongClick = {
+                        haptics.tick()
+                        menuExpanded = true
+                    }
+                )
+                .padding(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold
+            ArtworkImage(
+                artworkUrl = song.artworkUrl,
+                contentDescription = "${song.title} cover",
+                modifier = Modifier.size(48.dp),
+                shape = RoundedCornerShape(16.dp)
             )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = song.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = if (isCurrent) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = song.artist,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (isCurrent) MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            if (song.durationMs > 0L) {
+                Text(
+                    text = formatDurationMs(song.durationMs),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        DropdownMenu(
+            expanded = menuExpanded,
+            onDismissRequest = { menuExpanded = false },
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+        ) {
+            DropdownMenuItem(
+                text = { Text("Play Next", color = MaterialTheme.colorScheme.onSurface) },
+                onClick = {
+                    menuExpanded = false
+                    onPlayNext()
+                }
+            )
+            DropdownMenuItem(
+                text = { Text("Add to Queue", color = MaterialTheme.colorScheme.onSurface) },
+                onClick = {
+                    menuExpanded = false
+                    onAddToQueue()
+                }
+            )
+            DropdownMenuItem(
+                text = { Text("Add to Playlist", color = MaterialTheme.colorScheme.onSurface) },
+                onClick = {
+                    menuExpanded = false
+                    onAddToPlaylist()
+                }
+            )
+            DropdownMenuItem(
+                text = { Text(if (song.liked) "Unlike" else "Like", color = MaterialTheme.colorScheme.onSurface) },
+                onClick = {
+                    menuExpanded = false
+                    onToggleLike()
+                }
+            )
+            DropdownMenuItem(
+                text = { Text(if (song.downloaded) "Remove Download" else "Download", color = MaterialTheme.colorScheme.onSurface) },
+                onClick = {
+                    menuExpanded = false
+                    onToggleDownload()
+                }
             )
         }
-        HairlineDivider(modifier = Modifier.padding(horizontal = 16.dp))
     }
 }
 
@@ -590,31 +517,30 @@ private fun SearchCollectionRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 3.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainer)
-            .border(1.dp, HairlineBorder, RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(20.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
             .tactileClickable(onClick = onClick)
-            .padding(8.dp),
+            .padding(10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         ArtworkImage(
             artworkUrl = col.artworkUrl,
             contentDescription = "${col.title} cover",
             modifier = Modifier.size(48.dp),
-            shape = RoundedCornerShape(8.dp)
+            shape = RoundedCornerShape(16.dp)
         )
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = col.title,
                 style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             Text(
                 text = "${col.type.name.lowercase().replaceFirstChar { it.uppercase() }} · ${col.subtitle}",
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis

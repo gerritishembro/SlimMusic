@@ -219,6 +219,9 @@ class SharedPlayerHolder @Inject constructor() {
     private val _unsupportedAudioSignal = MutableStateFlow<UnsupportedAudioSignal?>(null)
     val unsupportedAudioSignal: StateFlow<UnsupportedAudioSignal?> = _unsupportedAudioSignal.asStateFlow()
 
+    private val _playbackError = MutableStateFlow<String?>(null)
+    val playbackError: StateFlow<String?> = _playbackError.asStateFlow()
+
     // Lock-free/lightweight-synchronized 256-slot timeline ring buffer (~3s lookahead at 12ms/slot)
     private val ringLock = Any()
     private val ringCapacity = 256
@@ -298,6 +301,14 @@ class SharedPlayerHolder @Inject constructor() {
             mediaId = mediaId,
             timestampMs = System.currentTimeMillis()
         )
+    }
+
+    fun postPlaybackError(message: String?) {
+        _playbackError.value = message
+    }
+
+    fun clearPlaybackError() {
+        _playbackError.value = null
     }
 
     /**

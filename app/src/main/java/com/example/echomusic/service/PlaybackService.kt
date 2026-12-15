@@ -3,16 +3,25 @@ package com.example.echomusic.service
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.net.wifi.WifiManager
 import android.os.Bundle
+import android.os.PowerManager
+import android.util.LruCache
 import androidx.annotation.OptIn
 import androidx.core.net.toUri
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Tracks
+import androidx.media3.common.util.BitmapLoader
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
@@ -21,7 +30,6 @@ import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.audio.ForwardingAudioSink
 import androidx.media3.exoplayer.audio.TeeAudioProcessor
-import java.nio.ByteBuffer
 import androidx.media3.exoplayer.drm.DrmSessionManagerProvider
 import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
@@ -33,8 +41,13 @@ import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.example.MainActivity
 import com.example.echomusic.data.local.DataStoreManager
+import com.example.echomusic.data.repository.MusicRepository
+import com.example.echomusic.domain.model.Song
+import com.example.echomusic.domain.model.SourceType
+import com.example.echomusic.domain.model.upgradeArtworkUrl
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import com.google.common.util.concurrent.SettableFuture
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -45,7 +58,14 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.io.File
+import java.nio.ByteBuffer
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
+import kotlin.math.abs
 
 @OptIn(UnstableApi::class)
 @AndroidEntryPoint
@@ -60,14 +80,32 @@ class PlaybackService : MediaSessionService() {
     @Inject
     lateinit var sharedPlayerHolder: SharedPlayerHolder
 
+    @Inject
+    lateinit var musicRepository: MusicRepository
+
+    @Inject
+    lateinit var baseOkHttpClient: OkHttpClient
+
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var mediaSession: MediaSession? = null
     private lateinit var player: ExoPlayer
     private var fadeOutPlayer: ExoPlayer? = null
     private var crossfadeMonitorJob: Job? = null
     private var activeCrossfadeAnimJob: Job? = null
+    private var servicePreloadJob: Job? = null
+    private var serviceErrorRecoveryJob: Job? = null
+    private var skipAppendJob: Job? = null
     private var crossfadeSeconds: Int = 0
     private var lastCrossfadedMediaId: String? = null
+    private var lastRecordedMediaId: String? = null
+    @Volatile
+    private var preventKillingEnabled: Boolean = true
+
+    private var wakeLock: PowerManager.WakeLock? = null
+    private var wifiLock: WifiManager.WifiLock? = null
+
+    private val retryAttemptsByMediaId = ConcurrentHashMap<String, Int>()
+    private val servicePreloadedHlsUrls = ConcurrentHashMap<String, String>()
 
     private fun buildMediaSourceFactory(): MediaSource.Factory {
         val retryPolicy = EchoLoadErrorHandlingPolicy()
@@ -183,11 +221,22 @@ class PlaybackService : MediaSessionService() {
             }
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                serviceErrorRecoveryJob?.cancel()
+                mediaItem?.mediaId?.let { retryAttemptsByMediaId.remove(it) }
+                sharedPlayerHolder.clearPlaybackError()
                 if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_SEEK) {
                     lastCrossfadedMediaId = null
                 }
                 if (activeCrossfadeAnimJob?.isActive != true && player.volume < 0.99f) {
                     player.volume = 1f
+                }
+                scheduleServiceNextTrackPreload()
+                val song = mediaItem?.toSong()
+                if (song != null && song.id != lastRecordedMediaId) {
+                    lastRecordedMediaId = song.id
+                    serviceScope.launch(Dispatchers.IO) {
+                        runCatching { musicRepository.recordPlay(song) }
+                    }
                 }
             }
 
@@ -195,6 +244,7 @@ class PlaybackService : MediaSessionService() {
                 if (!isPlaying) {
                     fadeOutPlayer?.pause()
                 }
+                syncWakeAndWifiLocks(isPlaying)
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
@@ -202,22 +252,38 @@ class PlaybackService : MediaSessionService() {
                     cancelActiveCrossfade()
                     sharedPlayerHolder.clearAudioMetrics()
                 }
-                if (playbackState == Player.STATE_READY && activeCrossfadeAnimJob?.isActive != true && player.volume < 0.99f) {
-                    player.volume = 1f
+                if (playbackState == Player.STATE_READY) {
+                    sharedPlayerHolder.clearPlaybackError()
+                    if (activeCrossfadeAnimJob?.isActive != true && player.volume < 0.99f) {
+                        player.volume = 1f
+                    }
                 }
             }
 
             override fun onTracksChanged(tracks: Tracks) {
-                // Guarantee audio isn't silent because an unsupported surround/spatial track wasn't selected
                 val audioGroups = tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
                 if (audioGroups.isNotEmpty() && audioGroups.none { it.isSupported }) {
                     val currentItem = player.currentMediaItem
                     val failedId = currentItem?.mediaId
                     if (!failedId.isNullOrBlank()) {
-                        dataSourceFactory.advanceFallbackOrInvalidate(
-                            failedId,
-                            currentItem.mediaMetadata.extras?.getBoolean("echo_is_video", false) == true
-                        )
+                        val song = currentItem.toSong()
+                        val attempt = retryAttemptsByMediaId[failedId] ?: 0
+                        if (attempt < 3 && song.sourceType == SourceType.STREAM) {
+                            retryAttemptsByMediaId[failedId] = attempt + 1
+                            val pos = player.currentPosition.coerceAtLeast(0L)
+                            val nextFallback = dataSourceFactory.advanceFallbackOrInvalidate(failedId, song.isVideo)
+                            if (nextFallback != null) {
+                                val idx = player.currentMediaItemIndex
+                                if (idx in 0 until player.mediaItemCount) {
+                                    player.replaceMediaItem(idx, song.toServiceMediaItem())
+                                    if (pos > 1500L) player.seekTo(idx, pos)
+                                    player.prepare()
+                                    player.play()
+                                    return
+                                }
+                            }
+                            recoverStreamInService(song, pos)
+                        }
                         sharedPlayerHolder.notifyUnsupportedAudioTrack(failedId)
                     }
                 }
@@ -276,9 +342,95 @@ class PlaybackService : MediaSessionService() {
                         return
                     }
                 }
-                // Note: Let PlayerConnection.onPlayerError advance through fallbackUrls & clear corrupt partial disk cache atomically!
+
+                // Perform resilient service-side fallback + re-resolution so homescreen/lockscreen skips never stall when Activity is backgrounded
+                val currentItem = player.currentMediaItem ?: return
+                val currentId = currentItem.mediaId
+                val resumePositionMs = player.currentPosition.coerceAtLeast(0L)
+                val attempt = retryAttemptsByMediaId[currentId] ?: 0
+                if (attempt < 4) {
+                    retryAttemptsByMediaId[currentId] = attempt + 1
+                    val song = currentItem.toSong()
+                    val nextFallback = dataSourceFactory.advanceFallbackOrInvalidate(currentId, song.isVideo)
+                    if (nextFallback != null && song.sourceType == SourceType.STREAM) {
+                        val idx = player.currentMediaItemIndex
+                        if (idx in 0 until player.mediaItemCount) {
+                            player.replaceMediaItem(idx, song.toServiceMediaItem())
+                            if (resumePositionMs > 1500L) {
+                                player.seekTo(idx, resumePositionMs)
+                            }
+                            player.prepare()
+                            player.play()
+                            return
+                        }
+                    }
+                    servicePreloadedHlsUrls.remove(currentId)
+                    if (song.sourceType == SourceType.STREAM) {
+                        recoverStreamInService(song, resumePositionMs, error)
+                        return
+                    }
+                }
+                val msg = error.localizedMessage.orEmpty()
+                sharedPlayerHolder.postPlaybackError(
+                    if (msg.contains("Source error", ignoreCase = true) || msg.contains("Response code", ignoreCase = true)) {
+                        "Stream connection dropped or expired — tap Skip or retry."
+                    } else {
+                        msg.ifBlank { "Unable to play this track" }
+                    }
+                )
             }
         })
+
+        // Wrap ExoPlayer with a ForwardingPlayer so external lockscreen/homescreen/Dynamic Island skip controls
+        // reliably prepare after errors/idle and auto-append similar tracks at queue end even when UI isn't foreground.
+        val sessionPlayer = object : ForwardingPlayer(player) {
+            override fun getAvailableCommands(): Player.Commands {
+                val base = super.getAvailableCommands()
+                if (mediaItemCount <= 0) return base
+                return base.buildUpon()
+                    .addAll(
+                        Player.COMMAND_SEEK_TO_NEXT,
+                        Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM,
+                        Player.COMMAND_SEEK_TO_PREVIOUS,
+                        Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM,
+                        Player.COMMAND_PLAY_PAUSE
+                    )
+                    .build()
+            }
+
+            override fun isCommandAvailable(command: Int): Boolean {
+                return when (command) {
+                    Player.COMMAND_SEEK_TO_NEXT,
+                    Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM,
+                    Player.COMMAND_SEEK_TO_PREVIOUS,
+                    Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM -> mediaItemCount > 0 || super.isCommandAvailable(command)
+                    else -> super.isCommandAvailable(command)
+                }
+            }
+
+            override fun play() {
+                if (player.playbackState == Player.STATE_IDLE || player.playerError != null) {
+                    player.prepare()
+                }
+                super.play()
+            }
+
+            override fun seekToNext() {
+                handleExternalSeekNext()
+            }
+
+            override fun seekToNextMediaItem() {
+                handleExternalSeekNext()
+            }
+
+            override fun seekToPrevious() {
+                handleExternalSeekPrevious()
+            }
+
+            override fun seekToPreviousMediaItem() {
+                handleExternalSeekPrevious()
+            }
+        }
 
         val launchIntent = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -290,8 +442,9 @@ class PlaybackService : MediaSessionService() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        mediaSession = MediaSession.Builder(this, player)
+        mediaSession = MediaSession.Builder(this, sessionPlayer)
             .setSessionActivity(sessionActivityPendingIntent)
+            .setBitmapLoader(SquareArtworkBitmapLoader(this, baseOkHttpClient, serviceScope))
             .setCallback(object : MediaSession.Callback {
                 override fun onAddMediaItems(
                     mediaSession: MediaSession,
@@ -337,6 +490,274 @@ class PlaybackService : MediaSessionService() {
                 }
             }
         }
+
+        serviceScope.launch {
+            dataStoreManager.preventKilling.collectLatest { enabled ->
+                preventKillingEnabled = enabled
+                syncWakeAndWifiLocks(::player.isInitialized && player.isPlaying)
+            }
+        }
+    }
+
+    private fun handleExternalSeekNext() {
+        cancelActiveCrossfade()
+        serviceErrorRecoveryJob?.cancel()
+        sharedPlayerHolder.clearPlaybackError()
+        val nextIdx = player.nextMediaItemIndex
+        if (nextIdx != C.INDEX_UNSET && nextIdx in 0 until player.mediaItemCount) {
+            retryAttemptsByMediaId.remove(player.getMediaItemAt(nextIdx).mediaId)
+            player.seekToDefaultPosition(nextIdx)
+            if (player.playbackState == Player.STATE_IDLE || player.playerError != null) {
+                player.prepare()
+            }
+            player.play()
+        } else if (player.hasNextMediaItem()) {
+            player.seekToNextMediaItem()
+            if (player.playbackState == Player.STATE_IDLE || player.playerError != null) {
+                player.prepare()
+            }
+            player.play()
+        } else {
+            val currentItem = player.currentMediaItem ?: return
+            val seedSong = currentItem.toSong()
+            skipAppendJob?.cancel()
+            skipAppendJob = serviceScope.launch {
+                val similar = withContext(Dispatchers.IO) {
+                    runCatching { musicRepository.getSimilarSongsForSinglePlay(seedSong, limit = 15) }
+                        .getOrDefault(emptyList())
+                }
+                val existingIds = (0 until player.mediaItemCount).map { player.getMediaItemAt(it).mediaId }.toSet()
+                val fresh = similar.filterNot { it.id in existingIds }
+                if (fresh.isNotEmpty()) {
+                    val insertStart = player.mediaItemCount
+                    player.addMediaItems(fresh.map { it.toServiceMediaItem() })
+                    player.seekToDefaultPosition(insertStart)
+                    if (player.playbackState == Player.STATE_IDLE || player.playerError != null) {
+                        player.prepare()
+                    }
+                    player.play()
+                    scheduleServiceNextTrackPreload()
+                } else if (player.mediaItemCount > 1) {
+                    val wrapIdx = if (player.currentMediaItemIndex == 0) 1 else 0
+                    player.seekToDefaultPosition(wrapIdx)
+                    if (player.playbackState == Player.STATE_IDLE || player.playerError != null) {
+                        player.prepare()
+                    }
+                    player.play()
+                }
+            }
+        }
+    }
+
+    private fun handleExternalSeekPrevious() {
+        cancelActiveCrossfade()
+        serviceErrorRecoveryJob?.cancel()
+        sharedPlayerHolder.clearPlaybackError()
+        if (player.currentPosition > 3500L) {
+            player.seekTo(0L)
+            if (player.playbackState == Player.STATE_IDLE || player.playerError != null) {
+                player.prepare()
+            }
+            player.play()
+            return
+        }
+        val prevIdx = player.previousMediaItemIndex
+        if (prevIdx != C.INDEX_UNSET && prevIdx in 0 until player.mediaItemCount) {
+            retryAttemptsByMediaId.remove(player.getMediaItemAt(prevIdx).mediaId)
+            player.seekToDefaultPosition(prevIdx)
+            if (player.playbackState == Player.STATE_IDLE || player.playerError != null) {
+                player.prepare()
+            }
+            player.play()
+        } else if (player.hasPreviousMediaItem()) {
+            player.seekToPreviousMediaItem()
+            if (player.playbackState == Player.STATE_IDLE || player.playerError != null) {
+                player.prepare()
+            }
+            player.play()
+        } else {
+            player.seekTo(0L)
+            if (player.playbackState == Player.STATE_IDLE || player.playerError != null) {
+                player.prepare()
+            }
+            player.play()
+        }
+    }
+
+    private fun recoverStreamInService(
+        song: Song,
+        resumePositionMs: Long,
+        originError: PlaybackException? = null
+    ) {
+        serviceErrorRecoveryJob?.cancel()
+        serviceErrorRecoveryJob = serviceScope.launch {
+            val reResolved = withContext(Dispatchers.IO) {
+                musicRepository.resolveStream(
+                    videoId = song.id,
+                    titleHint = song.title,
+                    artistHint = song.artist,
+                    preferVideo = song.isVideo,
+                    fallbackToAudioIfNoVideo = true,
+                    excludeUrls = dataSourceFactory.getFailedUrls(song.id)
+                )
+            }
+            reResolved.onSuccess { res ->
+                val idx = (0 until player.mediaItemCount).firstOrNull {
+                    player.getMediaItemAt(it).mediaId == song.id
+                } ?: -1
+                if (idx >= 0) {
+                    dataSourceFactory.putCachedResolution(song.id, res, song.isVideo)
+                    when {
+                        res.isHls -> {
+                            servicePreloadedHlsUrls[song.id] = res.streamUrl
+                            player.replaceMediaItem(
+                                idx,
+                                song.toServiceMediaItem(
+                                    overrideUrl = res.streamUrl,
+                                    overrideMimeType = MimeTypes.APPLICATION_M3U8
+                                )
+                            )
+                        }
+                        res.companionAudioUrl != null -> {
+                            player.replaceMediaItem(
+                                idx,
+                                song.toServiceMediaItem(
+                                    overrideUrl = res.streamUrl,
+                                    companionAudioUrl = res.companionAudioUrl
+                                )
+                            )
+                        }
+                        else -> {
+                            player.replaceMediaItem(idx, song.toServiceMediaItem())
+                        }
+                    }
+                    if (resumePositionMs > 1500L) {
+                        player.seekTo(idx, resumePositionMs)
+                    }
+                    player.prepare()
+                    player.play()
+                    return@launch
+                }
+            }
+            val msg = originError?.localizedMessage.orEmpty()
+            sharedPlayerHolder.postPlaybackError(
+                if (msg.contains("Source error", ignoreCase = true) || msg.contains("Response code", ignoreCase = true)) {
+                    "Stream connection dropped or expired — tap Skip or retry."
+                } else {
+                    msg.ifBlank { "Stream connection dropped or expired — tap Skip or retry." }
+                }
+            )
+        }
+    }
+
+    private fun scheduleServiceNextTrackPreload() {
+        val nextIndices = mutableListOf<Int>()
+        val nextIdx = player.nextMediaItemIndex
+        if (nextIdx != C.INDEX_UNSET && nextIdx in 0 until player.mediaItemCount) {
+            nextIndices += nextIdx
+        }
+        val curr = player.currentMediaItemIndex
+        if (curr >= 0) {
+            for (offset in 1..2) {
+                val cand = curr + offset
+                if (cand in 0 until player.mediaItemCount && cand !in nextIndices) {
+                    nextIndices += cand
+                }
+            }
+        }
+        if (nextIndices.isEmpty()) return
+        val targets = nextIndices.take(2).mapNotNull { idx ->
+            idx to player.getMediaItemAt(idx).toSong()
+        }
+        servicePreloadJob?.cancel()
+        servicePreloadJob = serviceScope.launch(Dispatchers.IO) {
+            for ((idx, song) in targets) {
+                if (song.sourceType != SourceType.STREAM || song.downloaded) continue
+                if (servicePreloadedHlsUrls.containsKey(song.id)) continue
+                val existingEntry = dataSourceFactory.getCachedEntry(song.id, song.isVideo)
+                if (existingEntry != null && existingEntry.urls.isNotEmpty()) {
+                    if (!existingEntry.isHls && existingEntry.companionAudioUrl == null) {
+                        dataSourceFactory.preloadProgressiveHead(song.id, existingEntry.urls.first(), song.isVideo)
+                    }
+                    continue
+                }
+                val resolved = musicRepository.resolveStream(
+                    videoId = song.id,
+                    titleHint = song.title,
+                    artistHint = song.artist,
+                    preferVideo = song.isVideo,
+                    fallbackToAudioIfNoVideo = true,
+                    excludeUrls = dataSourceFactory.getFailedUrls(song.id)
+                ).getOrNull() ?: continue
+
+                dataSourceFactory.putCachedResolution(song.id, resolved, song.isVideo)
+                if (resolved.isHls) {
+                    servicePreloadedHlsUrls[song.id] = resolved.streamUrl
+                    withContext(Dispatchers.Main.immediate) {
+                        if (idx in 0 until player.mediaItemCount && player.getMediaItemAt(idx).mediaId == song.id) {
+                            player.replaceMediaItem(
+                                idx,
+                                song.toServiceMediaItem(
+                                    overrideUrl = resolved.streamUrl,
+                                    overrideMimeType = MimeTypes.APPLICATION_M3U8
+                                )
+                            )
+                        }
+                    }
+                } else if (resolved.companionAudioUrl != null) {
+                    withContext(Dispatchers.Main.immediate) {
+                        if (idx in 0 until player.mediaItemCount && player.getMediaItemAt(idx).mediaId == song.id) {
+                            player.replaceMediaItem(
+                                idx,
+                                song.toServiceMediaItem(
+                                    overrideUrl = resolved.streamUrl,
+                                    companionAudioUrl = resolved.companionAudioUrl
+                                )
+                            )
+                        }
+                    }
+                } else {
+                    dataSourceFactory.preloadProgressiveHead(song.id, resolved.streamUrl, song.isVideo)
+                }
+            }
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun syncWakeAndWifiLocks(playing: Boolean) {
+        val shouldHold = preventKillingEnabled && playing
+        if (shouldHold) {
+            runCatching {
+                if (wakeLock == null) {
+                    val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+                    wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "SlimMusic:PlaybackWakeLock").apply {
+                        setReferenceCounted(false)
+                    }
+                }
+                if (wakeLock?.isHeld == false) {
+                    wakeLock?.acquire(4 * 60 * 60 * 1000L)
+                }
+            }
+            runCatching {
+                if (wifiLock == null) {
+                    val wm = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+                    wifiLock = wm.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "SlimMusic:PlaybackWifiLock").apply {
+                        setReferenceCounted(false)
+                    }
+                }
+                if (wifiLock?.isHeld == false) {
+                    wifiLock?.acquire()
+                }
+            }
+        } else {
+            runCatching { if (wakeLock?.isHeld == true) wakeLock?.release() }
+            runCatching { if (wifiLock?.isHeld == true) wifiLock?.release() }
+        }
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        super.onStartCommand(intent, flags, startId)
+        return if (preventKillingEnabled) START_STICKY else START_NOT_STICKY
     }
 
     private fun ensureFadeOutPlayer(): ExoPlayer {
@@ -425,12 +846,18 @@ class PlaybackService : MediaSessionService() {
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         val currentPlayer = mediaSession?.player
+        val hasQueue = currentPlayer != null && currentPlayer.mediaItemCount > 0
+        if (preventKillingEnabled && hasQueue) {
+            // Keep background session alive when Prevent Killing is enabled so lockscreen/Dynamic Island continues working
+            return
+        }
         if (currentPlayer == null || !currentPlayer.playWhenReady || currentPlayer.mediaItemCount == 0) {
             stopSelf()
         }
     }
 
     override fun onDestroy() {
+        syncWakeAndWifiLocks(false)
         serviceScope.cancel()
         cancelActiveCrossfade()
         fadeOutPlayer?.release()
@@ -444,6 +871,195 @@ class PlaybackService : MediaSessionService() {
             mediaSession = null
         }
         super.onDestroy()
+    }
+
+    private fun MediaItem.toSong(): Song {
+        val meta = mediaMetadata
+        val extras = meta.extras
+        val sourceRaw = extras?.getString("echo_source_type")
+        val art = extras?.getString("echo_artwork_url") ?: meta.artworkUri?.toString()
+        return Song(
+            id = mediaId,
+            title = meta.title?.toString().orEmpty().ifBlank { "Untitled Track" },
+            artist = meta.artist?.toString().orEmpty().ifBlank { "Unknown Artist" },
+            album = extras?.getString("echo_album") ?: meta.albumTitle?.toString().orEmpty(),
+            durationMs = extras?.getLong("echo_duration_ms", 0L) ?: 0L,
+            artworkUrl = art,
+            sourceType = SourceType.fromRaw(sourceRaw),
+            localUri = extras?.getString("echo_local_uri"),
+            isVideo = extras?.getBoolean("echo_is_video", false) ?: false
+        )
+    }
+
+    private fun Song.toServiceMediaItem(
+        overrideUrl: String? = null,
+        overrideMimeType: String? = null,
+        companionAudioUrl: String? = null
+    ): MediaItem {
+        val uri = when {
+            !overrideUrl.isNullOrBlank() -> overrideUrl.toUri()
+            sourceType == SourceType.LOCAL && !localUri.isNullOrBlank() -> localUri.toUri()
+            else -> EchoDataSourceFactory.streamUri(id, title, artist, isVideo)
+        }
+        val isHls = overrideMimeType == MimeTypes.APPLICATION_M3U8 ||
+            uri.toString().contains(".m3u8", ignoreCase = true) ||
+            uri.toString().contains("manifest.googlevideo.com", ignoreCase = true)
+        val extras = Bundle().apply {
+            putString("echo_album", album)
+            putLong("echo_duration_ms", durationMs)
+            putString("echo_source_type", sourceType.name)
+            putString("echo_local_uri", localUri)
+            putString("echo_artwork_url", artworkUrl)
+            putBoolean("echo_is_video", isVideo)
+            if (!companionAudioUrl.isNullOrBlank()) {
+                putString(EXTRA_COMPANION_AUDIO_URL, companionAudioUrl)
+            }
+        }
+        val metadata = MediaMetadata.Builder()
+            .setTitle(title)
+            .setArtist(artist)
+            .setAlbumTitle(album.takeIf { it.isNotBlank() })
+            .setArtworkUri(artworkUrl?.toUri())
+            .setExtras(extras)
+            .build()
+
+        return MediaItem.Builder()
+            .setMediaId(id)
+            .setUri(uri)
+            .apply {
+                if (isHls) {
+                    setMimeType(MimeTypes.APPLICATION_M3U8)
+                } else {
+                    if (!overrideMimeType.isNullOrBlank()) setMimeType(overrideMimeType)
+                    if (overrideUrl.isNullOrBlank() && sourceType != SourceType.LOCAL) {
+                        setCustomCacheKey(EchoDataSourceFactory.trackMediaCacheKey(id, isVideo))
+                    }
+                }
+            }
+            .setMediaMetadata(metadata)
+            .build()
+    }
+
+    /**
+     * Trims dark letterbox bars (e.g., 4:3 YouTube thumbnails) and center-crops into an exact
+     * 512x512 1:1 square Bitmap so Dynamic Island / lockscreen compact views display edge-to-edge
+     * artwork with zero darker rectangular letterbox padding.
+     */
+    private class SquareArtworkBitmapLoader(
+        private val context: Context,
+        private val okHttpClient: OkHttpClient,
+        private val scope: CoroutineScope
+    ) : BitmapLoader {
+        private val cache = LruCache<String, Bitmap>(16)
+
+        override fun supportsMimeType(mimeType: String): Boolean {
+            return mimeType.startsWith("image/", ignoreCase = true)
+        }
+
+        override fun decodeBitmap(data: ByteArray): ListenableFuture<Bitmap> {
+            val future = SettableFuture.create<Bitmap>()
+            scope.launch(Dispatchers.IO) {
+                runCatching {
+                    val raw = BitmapFactory.decodeByteArray(data, 0, data.size)
+                        ?: throw IllegalArgumentException("Could not decode artwork bytes")
+                    normalizeToSquare(raw)
+                }.onSuccess { future.set(it) }
+                    .onFailure { future.setException(it) }
+            }
+            return future
+        }
+
+        override fun loadBitmap(uri: Uri): ListenableFuture<Bitmap> {
+            val key = uri.toString()
+            cache.get(key)?.let { cached ->
+                return Futures.immediateFuture(cached)
+            }
+            val future = SettableFuture.create<Bitmap>()
+            scope.launch(Dispatchers.IO) {
+                runCatching {
+                    val raw: Bitmap = when (uri.scheme?.lowercase()) {
+                        "http", "https" -> {
+                            val upgraded = upgradeArtworkUrl(key) ?: key
+                            val req = Request.Builder().url(upgraded).build()
+                            okHttpClient.newCall(req).execute().use { resp ->
+                                if (!resp.isSuccessful) throw IllegalStateException("HTTP ${resp.code}")
+                                val bytes = resp.body?.bytes() ?: throw IllegalStateException("Empty body")
+                                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                                    ?: throw IllegalStateException("Decode failed")
+                            }
+                        }
+                        "file" -> {
+                            val path = uri.path.orEmpty()
+                            BitmapFactory.decodeFile(path)
+                                ?: throw IllegalStateException("File decode failed: $path")
+                        }
+                        else -> {
+                            context.contentResolver.openInputStream(uri)?.use { stream ->
+                                BitmapFactory.decodeStream(stream)
+                            } ?: throw IllegalStateException("ContentResolver decode failed: $uri")
+                        }
+                    }
+                    val square = normalizeToSquare(raw)
+                    cache.put(key, square)
+                    square
+                }.onSuccess { future.set(it) }
+                    .onFailure { future.setException(it) }
+            }
+            return future
+        }
+
+        private fun normalizeToSquare(source: Bitmap): Bitmap {
+            val trimmed = trimLetterboxBars(source)
+            val w = trimmed.width
+            val h = trimmed.height
+            val side = minOf(w, h).coerceAtLeast(1)
+            val left = ((w - side) / 2).coerceAtLeast(0)
+            val top = ((h - side) / 2).coerceAtLeast(0)
+            val squareCrop = if (w == side && h == side) {
+                trimmed
+            } else {
+                Bitmap.createBitmap(trimmed, left, top, side, side)
+            }
+            val targetSize = 512
+            return if (squareCrop.width == targetSize && squareCrop.height == targetSize) {
+                squareCrop
+            } else {
+                Bitmap.createScaledBitmap(squareCrop, targetSize, targetSize, true)
+            }
+        }
+
+        private fun trimLetterboxBars(bmp: Bitmap): Bitmap {
+            val w = bmp.width
+            val h = bmp.height
+            if (w < 32 || h < 32) return bmp
+            val stepX = (w / 16).coerceAtLeast(1)
+            val maxTrimY = (h * 0.22f).toInt()
+            var topCrop = 0
+            while (topCrop < maxTrimY && isRowNearBlack(bmp, topCrop, w, stepX)) {
+                topCrop++
+            }
+            var bottomCrop = h - 1
+            while (bottomCrop > h - 1 - maxTrimY && isRowNearBlack(bmp, bottomCrop, w, stepX)) {
+                bottomCrop--
+            }
+            val newH = bottomCrop - topCrop + 1
+            if (topCrop == 0 && bottomCrop == h - 1) return bmp
+            if (newH < (h * 0.5f).toInt()) return bmp
+            return Bitmap.createBitmap(bmp, 0, topCrop, w, newH)
+        }
+
+        private fun isRowNearBlack(bmp: Bitmap, y: Int, w: Int, stepX: Int): Boolean {
+            var x = 0
+            while (x < w) {
+                val p = bmp.getPixel(x, y)
+                val r = (p shr 16) and 0xFF
+                val g = (p shr 8) and 0xFF
+                val b = p and 0xFF
+                if (r > 22 || g > 22 || b > 22) return false
+                x += stepX
+            }
+            return true
+        }
     }
 
     private class EchoLoadErrorHandlingPolicy : DefaultLoadErrorHandlingPolicy(6) {

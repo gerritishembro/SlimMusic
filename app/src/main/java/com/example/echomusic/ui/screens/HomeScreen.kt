@@ -1,34 +1,28 @@
 package com.example.echomusic.ui.screens
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Casino
 import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Swipe
 import androidx.compose.material.icons.outlined.WifiOff
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
@@ -41,9 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -55,17 +47,11 @@ import com.example.echomusic.domain.model.RemoteCollection
 import com.example.echomusic.domain.model.Song
 import com.example.echomusic.domain.model.UiState
 import com.example.echomusic.ui.components.ArtworkImage
-import com.example.echomusic.ui.components.FlatOutlinedButton
 import com.example.echomusic.ui.components.FlatSolidButton
-import com.example.echomusic.ui.components.HairlineDivider
-import com.example.echomusic.ui.components.SlimMusicWordmark
 import com.example.echomusic.ui.components.SlimPlayPauseButton
-import com.example.echomusic.ui.components.SongListItem
-import com.example.echomusic.ui.components.TransparentIconButton
-import com.example.echomusic.ui.components.rememberAppHaptics
-import com.example.echomusic.ui.components.slimCornerAccents
+import com.example.echomusic.ui.components.formatDurationMs
+import com.example.echomusic.ui.components.rememberScrollTickHaptics
 import com.example.echomusic.ui.components.tactileClickable
-import com.example.echomusic.ui.theme.HairlineBorder
 import com.example.echomusic.ui.viewmodel.HomeViewModel
 
 @Composable
@@ -86,12 +72,11 @@ fun HomeScreen(
     onOpenDiscover: () -> Unit = {},
     viewModel: HomeViewModel = hiltViewModel()
 ) {
-    val haptics = rememberAppHaptics()
+    val listState = rememberLazyListState()
+    rememberScrollTickHaptics(listState)
     val snackbarHostState = remember { SnackbarHostState() }
-    val selectedMood by viewModel.selectedMood.collectAsStateWithLifecycle()
     val feedState by viewModel.feedState.collectAsStateWithLifecycle()
     val recentHistory by viewModel.recentHistory.collectAsStateWithLifecycle()
-    val surpriseLoading by viewModel.surpriseLoading.collectAsStateWithLifecycle()
     val surpriseMessage by viewModel.surpriseMessage.collectAsStateWithLifecycle()
     val accent = MaterialTheme.colorScheme.primary
 
@@ -103,176 +88,54 @@ fun HomeScreen(
 
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .widthIn(max = 720.dp)
                 .fillMaxSize()
                 .testTag("home_screen"),
-            contentPadding = PaddingValues(top = 18.dp, bottom = bottomPadding + 20.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp)
+            contentPadding = PaddingValues(top = 8.dp, bottom = bottomPadding + 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Top Header: SlimMusic monogram + borderless transparent settings button
-            item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .graphicsLayer { clip = false }
-                        .padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    SlimMusicWordmark(
-                        accentColor = accent,
-                        isPlaying = isPlaying,
-                        onMascotClick = {
-                            viewModel.playRandomRecommended { picked ->
-                                onPlaySingleSong(picked)
-                            }
-                        }
+            // Stitch Section 1: Recently played 2-Column Compact Cards (borderless)
+            if (recentHistory.isNotEmpty()) {
+                item(key = "recently_played_header") {
+                    Text(
+                        text = "Recently played",
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
                     )
-
-                    TransparentIconButton(
-                        onClick = onOpenSettings,
-                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.testTag("home_settings_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Settings,
-                            contentDescription = "Settings",
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
                 }
-            }
 
-            // Mood / Vibe Filter Chips
-            item {
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    items(viewModel.moods) { mood ->
-                        val selected = mood == selectedMood
-                        FilterChip(
-                            selected = selected,
-                            onClick = {
-                                haptics.tick()
-                                viewModel.selectMood(mood)
-                            },
-                            shape = RoundedCornerShape(12.dp),
-                            label = {
-                                Text(
-                                    text = mood,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
-                                )
-                            },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = accent.copy(alpha = 0.22f),
-                                selectedLabelColor = MaterialTheme.colorScheme.onSurface,
-                                containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                                labelColor = MaterialTheme.colorScheme.onSurfaceVariant
-                            ),
-                            border = FilterChipDefaults.filterChipBorder(
-                                enabled = true,
-                                selected = selected,
-                                borderColor = HairlineBorder,
-                                selectedBorderColor = accent.copy(alpha = 0.65f)
-                            ),
-                            modifier = Modifier.testTag("mood_chip_$mood")
-                        )
-                    }
-                }
-            }
-
-            // Surprise Unheard Mix & Music Swipe Discovery Bar
-            item(key = "home_discovery_actions") {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    FlatSolidButton(
-                        onClick = {
-                            haptics.confirm()
-                            viewModel.playSurpriseMix { first, queue ->
-                                onPlaySong(first, queue)
-                            }
-                        },
-                        enabled = !surpriseLoading,
+                val recentRows = recentHistory.filterNot { it.isVideo }.take(4).chunked(2)
+                items(recentRows.size, key = { idx -> "recent_row_$idx" }) { rowIdx ->
+                    val pair = recentRows[rowIdx]
+                    Row(
                         modifier = Modifier
-                            .weight(1f)
-                            .height(42.dp)
-                            .testTag("surprise_mix_button")
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        if (surpriseLoading) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(16.dp),
-                                strokeWidth = 2.dp,
-                                color = MaterialTheme.colorScheme.onPrimary
+                        pair.forEach { song ->
+                            RecentCompactCard(
+                                song = song,
+                                isCurrent = song.id == currentSongId,
+                                accentColor = accent,
+                                onClick = { onPlaySingleSong(song) },
+                                modifier = Modifier.weight(1f)
                             )
-                            Spacer(Modifier.width(8.dp))
-                            Text("Finding Mix...")
-                        } else {
-                            Icon(Icons.Outlined.Casino, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Surprise Mix", maxLines = 1)
+                        }
+                        if (pair.size == 1) {
+                            Spacer(modifier = Modifier.weight(1f))
                         }
                     }
-
-                    FlatOutlinedButton(
-                        onClick = {
-                            haptics.tap()
-                            onOpenDiscover()
-                        },
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(42.dp)
-                            .testTag("open_music_swipe_button")
-                    ) {
-                        Icon(Icons.Outlined.Swipe, contentDescription = null, modifier = Modifier.size(18.dp), tint = accent)
-                        Spacer(Modifier.width(6.dp))
-                        Text("Music Swipe", maxLines = 1)
-                    }
                 }
             }
 
-            // Featured Hero Cover Card (picked from taste mixes, quick picks, or recent play)
-            val successFeed = (feedState as? UiState.Success)?.data
-            val featuredList = when {
-                successFeed != null && successFeed.forYouSongs.isNotEmpty() -> successFeed.forYouSongs
-                successFeed != null && successFeed.quickPicks.isNotEmpty() -> successFeed.quickPicks
-                recentHistory.isNotEmpty() -> recentHistory
-                else -> emptyList()
-            }
-            val featuredSong = featuredList.firstOrNull()
-            if (featuredSong != null) {
-                item(key = "featured_hero_card") {
-                    val isFeaturedCurrent = featuredSong.id == currentSongId
-                    val featuredEyebrow = when {
-                        successFeed != null && successFeed.tasteReason.isNotBlank() -> successFeed.tasteReason.uppercase()
-                        selectedMood != "All" -> "${selectedMood.uppercase()} FEATURED"
-                        else -> "RECOMMENDED PICK"
-                    }
-                    FeaturedHeroCard(
-                        song = featuredSong,
-                        eyebrow = featuredEyebrow,
-                        isCurrent = isFeaturedCurrent,
-                        isPlaying = isFeaturedCurrent && isPlaying,
-                        accentColor = accent,
-                        onCardClick = { onPlaySingleSong(featuredSong) },
-                        onPlayToggle = {
-                            if (isFeaturedCurrent) onTogglePlayPause()
-                            else onPlaySingleSong(featuredSong)
-                        },
-                        modifier = Modifier.padding(horizontal = 16.dp)
-                    )
-                }
-            }
-
+            // Stitch Section 2: Suggested (Featured Mix Card + Suggested Audio Track Rows)
             when (val state = feedState) {
                 is UiState.Loading -> {
-                    item {
+                    item(key = "feed_loading") {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -281,7 +144,7 @@ fun HomeScreen(
                         ) {
                             CircularProgressIndicator(
                                 color = accent,
-                                strokeWidth = 2.dp,
+                                strokeWidth = 2.5.dp,
                                 modifier = Modifier.size(28.dp)
                             )
                         }
@@ -289,15 +152,14 @@ fun HomeScreen(
                 }
 
                 is UiState.Error -> {
-                    item {
+                    item(key = "feed_error") {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp)
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(MaterialTheme.colorScheme.surfaceContainer)
-                                .border(1.dp, HairlineBorder, RoundedCornerShape(16.dp))
-                                .padding(18.dp),
+                                .clip(RoundedCornerShape(20.dp))
+                                .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                                .padding(20.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
@@ -309,7 +171,8 @@ fun HomeScreen(
                             )
                             Text(
                                 text = "Discovery feed unavailable",
-                                style = MaterialTheme.typography.titleMedium
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
                                 text = state.message,
@@ -326,153 +189,59 @@ fun HomeScreen(
                 }
 
                 is UiState.Success -> {
-                    val feed = state.data
+                    val audioForYou = state.data.forYouSongs.filterNot { it.isVideo }
+                    val featuredSong = audioForYou.firstOrNull()
+                    val suggestedTracks = audioForYou.drop(1).take(12)
 
-                    // Personalized Mixes ("Made For You") 2-column grid
-                    if (feed.forYouSongs.isNotEmpty()) {
-                        item(key = "made_for_you_header") {
-                            Column(
-                                modifier = Modifier.padding(horizontal = 16.dp),
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
-                            ) {
-                                Text(
-                                    text = "Made For You",
-                                    style = MaterialTheme.typography.titleLarge,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onBackground
+                    if (audioForYou.isNotEmpty()) {
+                        item(key = "suggested_header") {
+                            Text(
+                                text = "Suggested",
+                                style = MaterialTheme.typography.headlineMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.padding(
+                                    start = 16.dp,
+                                    end = 16.dp,
+                                    top = if (recentHistory.isNotEmpty()) 8.dp else 2.dp
                                 )
-                                if (feed.tasteReason.isNotBlank()) {
-                                    Text(
-                                        text = feed.tasteReason,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-                        }
-
-                        val mixRows = feed.forYouSongs.take(6).chunked(2)
-                        items(mixRows.size, key = { idx -> "mix_row_$idx" }) { rowIdx ->
-                            val pair = mixRows[rowIdx]
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                pair.forEach { song ->
-                                    MadeForYouTile(
-                                        song = song,
-                                        isCurrent = song.id == currentSongId,
-                                        accentColor = accent,
-                                        onClick = { onPlaySingleSong(song) },
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                }
-                                if (pair.size == 1) {
-                                    Spacer(modifier = Modifier.weight(1f))
-                                }
-                            }
-                        }
-                    }
-
-                    // Recommended Playlists
-                    if (feed.recommendedPlaylists.isNotEmpty()) {
-                        item {
-                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Text(
-                                    text = "Recommended Playlists",
-                                    style = MaterialTheme.typography.titleLarge,
-                                    fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier.padding(horizontal = 16.dp)
-                                )
-
-                                LazyRow(
-                                    contentPadding = PaddingValues(horizontal = 16.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                ) {
-                                    items(feed.recommendedPlaylists, key = { it.id }) { collection ->
-                                        CollectionCard(
-                                            collection = collection,
-                                            accentColor = accent,
-                                            onClick = { onOpenCollection(collection) }
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // Recently Played (below Recommended so recommendations appear right at the top on login)
-                    if (recentHistory.isNotEmpty()) {
-                        item(key = "recently_played_carousel") {
-                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Text(
-                                    text = "Recently Played",
-                                    style = MaterialTheme.typography.titleLarge,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onBackground,
-                                    modifier = Modifier.padding(horizontal = 16.dp)
-                                )
-
-                                LazyRow(
-                                    contentPadding = PaddingValues(horizontal = 16.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                ) {
-                                    items(recentHistory, key = { it.id }) { song ->
-                                        RecentHistoryCard(
-                                            song = song,
-                                            isCurrent = song.id == currentSongId,
-                                            accentColor = accent,
-                                            onClick = { onPlaySingleSong(song) }
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // Quick Picks
-                    if (feed.quickPicks.isNotEmpty()) {
-                        item {
-                            Column(modifier = Modifier.fillMaxWidth()) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 16.dp, vertical = 4.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = "Quick Picks",
-                                        style = MaterialTheme.typography.titleLarge,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                    Text(
-                                        text = "${feed.quickPicks.size} tracks",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                HairlineDivider(modifier = Modifier.padding(horizontal = 16.dp))
-                            }
-                        }
-
-                        items(feed.quickPicks, key = { it.id }) { song ->
-                            SongListItem(
-                                song = song,
-                                isCurrent = song.id == currentSongId,
-                                onClick = { onPlaySingleSong(song) },
-                                onPlayNext = { onPlayNext(song) },
-                                onAddToQueue = { onAddToQueue(song) },
-                                onAddToPlaylist = { onAddToPlaylist(song) },
-                                onToggleLike = { onToggleLike(song) },
-                                onToggleDownload = { onToggleDownload(song) },
-                                modifier = Modifier.padding(horizontal = 4.dp)
                             )
                         }
+                    }
+
+                    // Stitch Featured Mix Card (28dp radius, 64dp cover, 48dp rounded-16 play button, borderless)
+                    if (featuredSong != null) {
+                        item(key = "featured_hero_card") {
+                            val isFeaturedCurrent = featuredSong.id == currentSongId
+                            StitchFeaturedMixCard(
+                                song = featuredSong,
+                                isCurrent = isFeaturedCurrent,
+                                isPlaying = isFeaturedCurrent && isPlaying,
+                                accentColor = accent,
+                                onCardClick = { onPlaySingleSong(featuredSong) },
+                                onPlayToggle = {
+                                    if (isFeaturedCurrent) onTogglePlayPause()
+                                    else onPlaySingleSong(featuredSong)
+                                },
+                                modifier = Modifier.padding(horizontal = 16.dp)
+                            )
+                        }
+                    }
+
+                    // Stitch Suggested Audio Track Rows (20dp surfaceContainerLow cards, borderless)
+                    items(suggestedTracks, key = { "suggested_${it.id}" }) { song ->
+                        val isCurrent = song.id == currentSongId
+                        StitchSuggestedSongRow(
+                            song = song,
+                            isCurrent = isCurrent,
+                            isPlaying = isCurrent && isPlaying,
+                            accentColor = accent,
+                            onRowClick = { onPlaySingleSong(song) },
+                            onPlayToggle = {
+                                if (isCurrent) onTogglePlayPause()
+                                else onPlaySingleSong(song)
+                            },
+                            modifier = Modifier.padding(horizontal = 16.dp)
+                        )
                     }
                 }
             }
@@ -488,9 +257,53 @@ fun HomeScreen(
 }
 
 @Composable
-private fun FeaturedHeroCard(
+private fun RecentCompactCard(
     song: Song,
-    eyebrow: String,
+    isCurrent: Boolean,
+    accentColor: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(20.dp))
+            .background(
+                if (isCurrent) MaterialTheme.colorScheme.secondaryContainer
+                else MaterialTheme.colorScheme.surfaceContainerLow
+            )
+            .tactileClickable(onClick = onClick)
+            .padding(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        ArtworkImage(
+            artworkUrl = song.artworkUrl,
+            contentDescription = "${song.title} artwork",
+            modifier = Modifier.size(48.dp),
+            shape = RoundedCornerShape(16.dp)
+        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = song.title,
+                style = MaterialTheme.typography.labelLarge,
+                color = if (isCurrent) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = song.artist,
+                style = MaterialTheme.typography.labelSmall,
+                color = if (isCurrent) MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun StitchFeaturedMixCard(
+    song: Song,
     isCurrent: Boolean,
     isPlaying: Boolean,
     accentColor: Color,
@@ -501,51 +314,30 @@ private fun FeaturedHeroCard(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(
-                Brush.linearGradient(
-                    colors = listOf(
-                        MaterialTheme.colorScheme.surfaceContainerHigh,
-                        MaterialTheme.colorScheme.surfaceContainer
-                    )
-                )
-            )
-            .border(
-                width = 1.dp,
-                color = if (isCurrent) accentColor.copy(alpha = 0.55f) else HairlineBorder,
-                shape = RoundedCornerShape(20.dp)
-            )
-            .slimCornerAccents(accentColor = accentColor, enabled = true, length = 12.dp)
+            .clip(RoundedCornerShape(28.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
             .tactileClickable(onClick = onCardClick)
-            .padding(14.dp),
+            .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         ArtworkImage(
             artworkUrl = song.artworkUrl,
             contentDescription = "${song.title} featured artwork",
-            modifier = Modifier.size(86.dp),
-            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier.size(64.dp),
+            shape = RoundedCornerShape(20.dp),
             highRes = true
         )
 
         Column(
             modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
             Text(
-                text = eyebrow,
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = accentColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
                 text = song.title,
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = if (isCurrent) accentColor else MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -553,7 +345,7 @@ private fun FeaturedHeroCard(
                 text = song.artist,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
         }
@@ -563,139 +355,89 @@ private fun FeaturedHeroCard(
             onClick = onPlayToggle,
             size = 48.dp,
             iconSize = 24.dp,
-            accentColor = accentColor
+            accentColor = accentColor,
+            shape = RoundedCornerShape(16.dp),
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary
         )
     }
 }
 
 @Composable
-private fun MadeForYouTile(
+private fun StitchSuggestedSongRow(
     song: Song,
     isCurrent: Boolean,
+    isPlaying: Boolean,
     accentColor: Color,
-    onClick: () -> Unit,
+    onRowClick: () -> Unit,
+    onPlayToggle: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainer)
-            .border(
-                width = 1.dp,
-                color = if (isCurrent) accentColor.copy(alpha = 0.6f) else HairlineBorder,
-                shape = RoundedCornerShape(14.dp)
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(
+                if (isCurrent) MaterialTheme.colorScheme.secondaryContainer
+                else MaterialTheme.colorScheme.surfaceContainerLow
             )
-            .slimCornerAccents(accentColor = accentColor, enabled = isCurrent, length = 8.dp)
-            .tactileClickable(onClick = onClick)
-            .padding(8.dp),
+            .tactileClickable(onClick = onRowClick)
+            .padding(10.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         ArtworkImage(
             artworkUrl = song.artworkUrl,
-            contentDescription = "${song.title} artwork",
+            contentDescription = "${song.title} cover",
             modifier = Modifier.size(48.dp),
-            shape = RoundedCornerShape(10.dp)
+            shape = RoundedCornerShape(16.dp)
         )
-        Column(modifier = Modifier.weight(1f)) {
+
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
             Text(
                 text = song.title,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = if (isCurrent) accentColor else MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.titleMedium,
+                color = if (isCurrent) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             Text(
                 text = song.artist,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.labelSmall,
+                color = if (isCurrent) MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
         }
-    }
-}
 
-@Composable
-private fun RecentHistoryCard(
-    song: Song,
-    isCurrent: Boolean,
-    accentColor: Color,
-    onClick: () -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .width(124.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .tactileClickable(onClick = onClick)
-    ) {
-        Box {
-            ArtworkImage(
-                artworkUrl = song.artworkUrl,
-                contentDescription = "${song.title} artwork",
-                modifier = Modifier
-                    .size(124.dp)
-                    .slimCornerAccents(accentColor = accentColor, enabled = isCurrent, length = 10.dp),
-                shape = RoundedCornerShape(14.dp)
+        if (song.durationMs > 0L) {
+            Text(
+                text = formatDurationMs(song.durationMs),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = song.title,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            color = if (isCurrent) accentColor else MaterialTheme.colorScheme.onSurface
-        )
-        Text(
-            text = song.artist,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-    }
-}
 
-@Composable
-fun CollectionCard(
-    collection: RemoteCollection,
-    accentColor: Color = MaterialTheme.colorScheme.primary,
-    onClick: () -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .width(148.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainer)
-            .border(1.dp, HairlineBorder, RoundedCornerShape(16.dp))
-            .tactileClickable(onClick = onClick)
-            .padding(9.dp)
-    ) {
-        ArtworkImage(
-            artworkUrl = collection.artworkUrl,
-            contentDescription = "${collection.title} cover",
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(1f),
-            shape = RoundedCornerShape(11.dp)
-        )
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = collection.title,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-        Text(
-            text = collection.subtitle,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+                .size(36.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(
+                    if (isCurrent) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.surfaceContainerHigh
+                )
+                .tactileClickable(onClick = onPlayToggle),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = if (isCurrent && isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                contentDescription = if (isCurrent && isPlaying) "Pause" else "Play",
+                tint = if (isCurrent) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(18.dp)
+            )
+        }
     }
 }

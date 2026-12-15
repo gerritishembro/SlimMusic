@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -37,13 +38,25 @@ fun ArtworkImage(
 ) {
     val context = LocalContext.current
     val highResUrl = remember(artworkUrl) { upgradeArtworkUrl(artworkUrl) }
-    val request = remember(highResUrl, context) {
+    val isYtLetterboxThumb = remember(highResUrl) {
+        highResUrl != null && (
+            highResUrl.contains("i.ytimg.com/vi/", ignoreCase = true) ||
+                highResUrl.contains("img.youtube.com/vi/", ignoreCase = true)
+            )
+    }
+    val request = remember(highResUrl, highRes, context) {
         highResUrl?.let { url ->
             ImageRequest.Builder(context)
                 .data(url)
+                .apply {
+                    if (!highRes) {
+                        size(192)
+                    } else {
+                        crossfade(110)
+                    }
+                }
                 .allowHardware(true)
                 .precision(Precision.INEXACT)
-                .crossfade(90)
                 .build()
         }
     }
@@ -66,8 +79,17 @@ fun ArtworkImage(
                 model = request,
                 contentDescription = contentDescription,
                 contentScale = ContentScale.Crop,
-                filterQuality = if (highRes) FilterQuality.High else FilterQuality.Medium,
-                modifier = Modifier.fillMaxSize()
+                filterQuality = if (highRes) FilterQuality.High else FilterQuality.Low,
+                modifier = if (isYtLetterboxThumb) {
+                    Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            scaleX = 1.35f
+                            scaleY = 1.35f
+                        }
+                } else {
+                    Modifier.fillMaxSize()
+                }
             )
         }
     }

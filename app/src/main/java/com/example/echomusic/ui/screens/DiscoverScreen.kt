@@ -2,10 +2,8 @@ package com.example.echomusic.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -79,6 +77,7 @@ import com.example.echomusic.ui.components.TransparentIconButton
 import com.example.echomusic.ui.components.formatDurationMs
 import com.example.echomusic.ui.components.rememberAppHaptics
 import com.example.echomusic.ui.components.slimCornerAccents
+import com.example.echomusic.ui.theme.CadenceMotion
 import com.example.echomusic.ui.theme.HairlineBorder
 import com.example.echomusic.ui.viewmodel.DiscoverViewModel
 import kotlinx.coroutines.delay
@@ -132,7 +131,7 @@ fun DiscoverScreen(
             if (right) haptics.confirm() else haptics.tick()
             dragOffsetX.animateTo(
                 targetValue = if (right) flyOutPx else -flyOutPx,
-                animationSpec = tween(220, easing = FastOutSlowInEasing)
+                animationSpec = CadenceMotion.emphasized(240)
             )
             if (right) viewModel.swipeRight(song) else viewModel.swipeLeft(song)
         }
@@ -149,27 +148,25 @@ fun DiscoverScreen(
                 .widthIn(max = 560.dp)
                 .fillMaxSize()
                 .padding(horizontal = 16.dp)
-                .padding(top = 10.dp, bottom = bottomPadding + 8.dp),
+                .padding(top = 4.dp, bottom = bottomPadding + 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // Header + Highlight / Video switches
+            // Controls strip under CadenceTopHeader
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Column {
-                    Text(
-                        text = "Music Swipe",
-                        style = MaterialTheme.typography.headlineLarge,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Text(
-                        text = "Swipe rechts = Like · links = Skip & FYP aanpassen",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+                Text(
+                    text = "Swipe right = Like · left = Skip & adapt",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+
+                Spacer(Modifier.width(8.dp))
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -213,8 +210,10 @@ fun DiscoverScreen(
             // Adaptive FYP Pill
             AnimatedVisibility(
                 visible = fypNotice != null,
-                enter = fadeIn(tween(180)) + slideInVertically { -it / 2 },
-                exit = fadeOut(tween(180)) + slideOutVertically { -it / 2 }
+                enter = fadeIn(CadenceMotion.emphasized(200)) +
+                    slideInVertically(CadenceMotion.emphasized(220)) { -it / 2 },
+                exit = fadeOut(CadenceMotion.sheetExit()) +
+                    slideOutVertically(CadenceMotion.sheetExit()) { -it / 2 }
             ) {
                 fypNotice?.let { msg ->
                     Row(
@@ -270,9 +269,9 @@ fun DiscoverScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(20.dp))
-                                .background(MaterialTheme.colorScheme.surfaceContainer)
-                                .border(1.dp, HairlineBorder, RoundedCornerShape(20.dp))
+                                .clip(RoundedCornerShape(28.dp))
+                                .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                                .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f), RoundedCornerShape(28.dp))
                                 .padding(24.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -280,7 +279,8 @@ fun DiscoverScreen(
                             Text(
                                 text = "Geen kaarten over",
                                 style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.SemiBold
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
                                 text = errorMessage ?: "Tik op nieuw laden voor verse tracks afgestemd op jouw smaak.",
@@ -372,7 +372,15 @@ fun DiscoverScreen(
                                                 }
                                             },
                                             onDragCancel = {
-                                                scope.launch { dragOffsetX.animateTo(0f) }
+                                                scope.launch {
+                                                    dragOffsetX.animateTo(
+                                                        targetValue = 0f,
+                                                        animationSpec = spring(
+                                                            dampingRatio = Spring.DampingRatioMediumBouncy,
+                                                            stiffness = Spring.StiffnessMedium
+                                                        )
+                                                    )
+                                                }
                                             },
                                             onHorizontalDrag = { _, dragAmount ->
                                                 scope.launch {
@@ -390,16 +398,18 @@ fun DiscoverScreen(
             // Immediate post-right-swipe action pill: Download or Add to Playlist for the liked track
             AnimatedVisibility(
                 visible = lastLikedSong != null,
-                enter = fadeIn(tween(180)) + slideInVertically { it / 2 },
-                exit = fadeOut(tween(150)) + slideOutVertically { it / 2 }
+                enter = fadeIn(CadenceMotion.emphasized(200)) +
+                    slideInVertically(CadenceMotion.emphasized(220)) { it / 2 },
+                exit = fadeOut(CadenceMotion.sheetExit()) +
+                    slideOutVertically(CadenceMotion.sheetExit()) { it / 2 }
             ) {
                 lastLikedSong?.let { likedTrack ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(MaterialTheme.colorScheme.surfaceContainer)
-                            .border(1.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                            .border(1.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
                             .padding(horizontal = 10.dp, vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -413,6 +423,7 @@ fun DiscoverScreen(
                         Text(
                             text = "Liked: ${likedTrack.title}",
                             style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f)
@@ -494,10 +505,17 @@ fun DiscoverScreen(
                 ) {
                     when {
                         topCard?.downloaded == true -> Icon(Icons.Rounded.Check, contentDescription = "Downloaded")
-                        (topCard?.downloadProgress ?: 0f) > 0f -> CircularProgressIndicator(
+                        (topCard?.downloadProgress ?: 0f) in 0.001f..0.12f -> CircularProgressIndicator(
                             modifier = Modifier.size(18.dp),
                             strokeWidth = 2.dp,
                             color = accent
+                        )
+                        (topCard?.downloadProgress ?: 0f) > 0.12f -> CircularProgressIndicator(
+                            progress = { (topCard?.downloadProgress ?: 0f).coerceIn(0.12f, 0.99f) },
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color = accent,
+                            trackColor = MaterialTheme.colorScheme.surfaceContainerHigh
                         )
                         else -> Icon(Icons.Outlined.Download, contentDescription = "Download track")
                     }
@@ -564,16 +582,16 @@ private fun SwipeSongCard(
 
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(24.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .clip(RoundedCornerShape(28.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
             .border(
                 width = 1.dp,
                 color = when {
                     likeAlpha > 0.2f -> accentColor.copy(alpha = 0.7f)
                     skipAlpha > 0.2f -> Color(0xFFFF453A).copy(alpha = 0.7f)
-                    else -> HairlineBorder
+                    else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
                 },
-                shape = RoundedCornerShape(24.dp)
+                shape = RoundedCornerShape(28.dp)
             )
             .slimCornerAccents(accentColor = accentColor, enabled = true, length = 14.dp)
     ) {
@@ -588,7 +606,7 @@ private fun SwipeSongCard(
                 artworkUrl = song.artworkUrl,
                 contentDescription = "${song.title} cover",
                 modifier = Modifier.fillMaxSize(),
-                shape = RoundedCornerShape(24.dp),
+                shape = RoundedCornerShape(28.dp),
                 highRes = true
             )
         }
@@ -801,15 +819,19 @@ private fun DiscoverPill(
 ) {
     Row(
         modifier = Modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(if (active) accentColor.copy(alpha = 0.18f) else MaterialTheme.colorScheme.surfaceContainer)
+            .clip(RoundedCornerShape(12.dp))
+            .background(
+                if (active) MaterialTheme.colorScheme.secondaryContainer
+                else MaterialTheme.colorScheme.surfaceContainerLow
+            )
             .border(
                 width = 1.dp,
-                color = if (active) accentColor.copy(alpha = 0.6f) else HairlineBorder,
-                shape = RoundedCornerShape(10.dp)
+                color = if (active) accentColor.copy(alpha = 0.6f)
+                else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                shape = RoundedCornerShape(12.dp)
             )
             .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 5.dp),
+            .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {

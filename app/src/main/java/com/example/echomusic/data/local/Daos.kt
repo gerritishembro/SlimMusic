@@ -56,6 +56,9 @@ interface SongDao {
     @Query("UPDATE songs SET downloaded = :downloaded, downloadProgress = :progress, localUri = :localUri WHERE id = :id")
     suspend fun setDownloadedWithUri(id: String, downloaded: Boolean, progress: Float, localUri: String?)
 
+    @Query("UPDATE songs SET downloadProgress = 0 WHERE downloaded = 0 AND downloadProgress > 0")
+    suspend fun resetIncompleteDownloadProgress()
+
     @Query("UPDATE songs SET lastPlayedAt = :timestamp, playCount = playCount + 1 WHERE id = :id")
     suspend fun recordPlay(id: String, timestamp: Long)
 
