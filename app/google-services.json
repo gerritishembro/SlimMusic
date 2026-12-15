@@ -22,20 +22,28 @@
           }
         },
         {
-          "client_id": "717076868312-rffl53uk17j9lnhoel3o1877kdvpag3b.apps.googleusercontent.com",
+          "client_id": "717076868312-fdbqf5v55nchq2ik0v3paf3dqnii5m4d.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.aistudio.echomusic.kxvrpm",
+            "certificate_hash": "3f933492e6a47467da3b3dffa1abb214b367bf3f"
+          }
+        },
+        {
+          "client_id": "717076868312-kvgbh00b68nft4nm8akb09k1ss0rlv1e.apps.googleusercontent.com",
           "client_type": 3
         }
       ],
       "api_key": [
         {
-          "current_key": "AIzaSyAyUgqRjgLOTCyrm0kmj0JLZwzb5TOkE3Y"
+          "current_key": "AIzaSyAyUgqRjgLOTCymx0kmj0JLZwzb5TOkE3Y"
         }
       ],
       "services": {
         "appinvite_service": {
           "other_platform_oauth_client": [
             {
-              "client_id": "717076868312-rffl53uk17j9lnhoel3o1877kdvpag3b.apps.googleusercontent.com",
+              "client_id": "717076868312-kvgbh00b68nft4nm8akb09k1ss0rlv1e.apps.googleusercontent.com",
               "client_type": 3
             }
           ]
@@ -59,20 +67,20 @@
           }
         },
         {
-          "client_id": "717076868312-rffl53uk17j9lnhoel3o1877kdvpag3b.apps.googleusercontent.com",
+          "client_id": "717076868312-kvgbh00b68nft4nm8akb09k1ss0rlv1e.apps.googleusercontent.com",
           "client_type": 3
         }
       ],
       "api_key": [
         {
-          "current_key": "AIzaSyAyUgqRjgLOTCyrm0kmj0JLZwzb5TOkE3Y"
+          "current_key": "AIzaSyAyUgqRjgLOTCymx0kmj0JLZwzb5TOkE3Y"
         }
       ],
       "services": {
         "appinvite_service": {
           "other_platform_oauth_client": [
             {
-              "client_id": "717076868312-rffl53uk17j9lnhoel3o1877kdvpag3b.apps.googleusercontent.com",
+              "client_id": "717076868312-kvgbh00b68nft4nm8akb09k1ss0rlv1e.apps.googleusercontent.com",
               "client_type": 3
             }
           ]

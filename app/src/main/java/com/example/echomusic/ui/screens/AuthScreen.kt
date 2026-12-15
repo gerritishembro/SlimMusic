@@ -36,7 +36,7 @@ tailrec fun Context?.findActivity(): Activity? = when (this) {
     else -> null
 }
 
-private const val CONFIGURED_WEB_CLIENT_ID = "717076868312-rffl53uk17j9lnhoel3o1877kdvpag3b.apps.googleusercontent.com"
+private const val CONFIGURED_WEB_CLIENT_ID = "717076868312-kvgbh00b68nft4nm8akb09k1ss0rlv1e.apps.googleusercontent.com"
 
 fun googleSignInWebClientId(context: Context): String {
     val fromResources = runCatching {
