@@ -54,7 +54,7 @@ class YouTubeAccountService @Inject constructor(
         return try {
             val builder = AuthorizationRequest.builder()
                 .setRequestedScopes(listOf(Scope(YOUTUBE_READONLY_SCOPE)))
-            Firebase.auth.currentUser?.email?.takeIf { it.isNotBlank() }?.let { email ->
+            runCatching { Firebase.auth.currentUser?.email }.getOrNull()?.takeIf { it.isNotBlank() }?.let { email ->
                 builder.setAccount(Account(email, "com.google"))
             }
             val result = Identity.getAuthorizationClient(activity)

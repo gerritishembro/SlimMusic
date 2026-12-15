@@ -67,6 +67,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.echomusic.domain.model.AudioQuality
 import com.example.echomusic.domain.model.StreamEngine
 import com.example.echomusic.ui.authStateFlow
+import com.example.echomusic.ui.safeCurrentFirebaseUser
 import com.example.echomusic.ui.components.FlatSolidButton
 import com.example.echomusic.ui.components.HapticIconButton
 import com.example.echomusic.ui.components.StitchSwitch
@@ -123,7 +124,7 @@ fun SettingsScreen(
     }
 
     val currentUser by remember { authStateFlow() }
-        .collectAsStateWithLifecycle(initialValue = Firebase.auth.currentUser)
+        .collectAsStateWithLifecycle(initialValue = remember { safeCurrentFirebaseUser() })
     var authLoading by remember { mutableStateOf(false) }
     var authError by remember { mutableStateOf<String?>(null) }
     var showImportPlaylistDialog by remember { mutableStateOf(false) }

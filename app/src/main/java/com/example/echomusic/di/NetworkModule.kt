@@ -5,6 +5,7 @@ import com.example.R
 import com.example.echomusic.data.remote.MusicSourceProvider
 import com.example.echomusic.data.remote.NewPipeMusicSourceProvider
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
@@ -22,7 +23,31 @@ import kotlinx.serialization.json.Json
 import okhttp3.ConnectionPool
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
+import javax.inject.Inject
 import javax.inject.Singleton
+
+@Singleton
+class FirebaseClients @Inject constructor(
+    @ApplicationContext private val context: Context
+) {
+    val isConfigured: Boolean
+        get() = runCatching { FirebaseApp.getApps(context).isNotEmpty() }.getOrDefault(false)
+
+    val auth: FirebaseAuth? by lazy {
+        if (isConfigured) runCatching { Firebase.auth }.getOrNull() else null
+    }
+
+    val firestore: FirebaseFirestore? by lazy {
+        if (isConfigured) {
+            runCatching {
+                val databaseId = context.getString(R.string.firestore_database_id)
+                FirebaseFirestore.getInstance(databaseId)
+            }.getOrNull()
+        } else {
+            null
+        }
+    }
+}
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -56,17 +81,6 @@ object NetworkModule {
                 )
             }
         }
-    }
-
-    @Provides
-    @Singleton
-    fun provideFirebaseAuth(): FirebaseAuth = Firebase.auth
-
-    @Provides
-    @Singleton
-    fun provideFirebaseFirestore(@ApplicationContext context: Context): FirebaseFirestore {
-        val databaseId = context.getString(R.string.firestore_database_id)
-        return FirebaseFirestore.getInstance(databaseId)
     }
 }
 

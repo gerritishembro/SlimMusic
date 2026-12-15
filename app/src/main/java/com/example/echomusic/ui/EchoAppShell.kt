@@ -245,11 +245,20 @@ private fun NavDestination?.topLevelIndex(): Int? = when {
     else -> null
 }
 
+fun safeCurrentFirebaseUser(): FirebaseUser? =
+    runCatching { Firebase.auth.currentUser }.getOrNull()
+
 fun authStateFlow(): Flow<FirebaseUser?> = callbackFlow {
-    val auth = Firebase.auth
+    val auth = runCatching { Firebase.auth }.getOrNull()
+    if (auth == null) {
+        trySend(null)
+        awaitClose {}
+        return@callbackFlow
+    }
     val listener = FirebaseAuth.AuthStateListener { firebaseAuth ->
         trySend(firebaseAuth.currentUser)
     }
+    trySend(auth.currentUser)
     auth.addAuthStateListener(listener)
     awaitClose { auth.removeAuthStateListener(listener) }
 }
@@ -257,7 +266,7 @@ fun authStateFlow(): Flow<FirebaseUser?> = callbackFlow {
 @Composable
 fun EchoMusicRoot() {
     val currentUser by remember { authStateFlow() }
-        .collectAsStateWithLifecycle(initialValue = Firebase.auth.currentUser)
+        .collectAsStateWithLifecycle(initialValue = remember { safeCurrentFirebaseUser() })
 
     SlimMusicShell(currentUserId = currentUser?.uid)
 }

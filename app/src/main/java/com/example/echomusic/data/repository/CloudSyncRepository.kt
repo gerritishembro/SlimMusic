@@ -1,5 +1,6 @@
 package com.example.echomusic.data.repository
 
+import com.example.echomusic.di.FirebaseClients
 import com.example.echomusic.domain.model.Playlist
 import com.example.echomusic.domain.model.Song
 import com.google.firebase.auth.FirebaseAuth
@@ -23,23 +24,34 @@ import javax.inject.Singleton
 
 @Singleton
 class CloudSyncRepository @Inject constructor(
-    private val db: FirebaseFirestore,
-    private val auth: FirebaseAuth
+    private val firebaseClients: FirebaseClients
 ) {
+    private val db: FirebaseFirestore?
+        get() = firebaseClients.firestore
+
+    private val auth: FirebaseAuth?
+        get() = firebaseClients.auth
+
     val isSignedIn: Boolean
-        get() = auth.currentUser != null
+        get() = auth?.currentUser != null
 
     fun observeAuthSignedIn(): Flow<Boolean> = callbackFlow {
-        val listener = FirebaseAuth.AuthStateListener { firebaseAuth ->
-            trySend(firebaseAuth.currentUser != null)
+        val firebaseAuth = auth
+        if (firebaseAuth == null) {
+            trySend(false)
+            awaitClose {}
+            return@callbackFlow
         }
-        trySend(auth.currentUser != null)
-        auth.addAuthStateListener(listener)
-        awaitClose { auth.removeAuthStateListener(listener) }
+        val listener = FirebaseAuth.AuthStateListener { stateAuth ->
+            trySend(stateAuth.currentUser != null)
+        }
+        trySend(firebaseAuth.currentUser != null)
+        firebaseAuth.addAuthStateListener(listener)
+        awaitClose { firebaseAuth.removeAuthStateListener(listener) }
     }
 
     private fun requireUserId(): String {
-        val uid = auth.currentUser?.uid
+        val uid = auth?.currentUser?.uid
         check(!uid.isNullOrBlank()) { "User must be signed in with Google before accessing Firestore." }
         return uid
     }
@@ -50,13 +62,15 @@ class CloudSyncRepository @Inject constructor(
     }
 
     fun observeLikedSongs(userId: String): Flow<List<Song>> = flow {
-        if (userId.isBlank() || auth.currentUser?.uid != userId) {
+        val firestore = db
+        val firebaseAuth = auth
+        if (firestore == null || firebaseAuth == null || userId.isBlank() || firebaseAuth.currentUser?.uid != userId) {
             emit(emptyList())
             return@flow
         }
         val path = "users/$userId/likedSongs"
         emitAll(
-            db.collection("users").document(userId).collection("likedSongs")
+            firestore.collection("users").document(userId).collection("likedSongs")
                 .orderBy("updatedAt", Query.Direction.DESCENDING)
                 .snapshots()
                 .map { snapshot ->
@@ -71,7 +85,7 @@ class CloudSyncRepository @Inject constructor(
                         .firstOrNull()
                     if (firestoreError == null && error is CancellationException) throw error
                     val toLog = firestoreError ?: (error as? Exception)
-                    if (toLog != null && auth.currentUser?.uid == userId) {
+                    if (toLog != null && auth?.currentUser?.uid == userId) {
                         handleFirestoreError(toLog, OperationType.LIST, path)
                     }
                     throw error
@@ -80,13 +94,15 @@ class CloudSyncRepository @Inject constructor(
     }
 
     fun observePlaylists(userId: String): Flow<List<Playlist>> = flow {
-        if (userId.isBlank() || auth.currentUser?.uid != userId) {
+        val firestore = db
+        val firebaseAuth = auth
+        if (firestore == null || firebaseAuth == null || userId.isBlank() || firebaseAuth.currentUser?.uid != userId) {
             emit(emptyList())
             return@flow
         }
         val path = "users/$userId/playlists"
         emitAll(
-            db.collection("users").document(userId).collection("playlists")
+            firestore.collection("users").document(userId).collection("playlists")
                 .orderBy("updatedAt", Query.Direction.DESCENDING)
                 .snapshots()
                 .map { snapshot ->
@@ -101,7 +117,7 @@ class CloudSyncRepository @Inject constructor(
                         .firstOrNull()
                     if (firestoreError == null && error is CancellationException) throw error
                     val toLog = firestoreError ?: (error as? Exception)
-                    if (toLog != null && auth.currentUser?.uid == userId) {
+                    if (toLog != null && firebaseAuth.currentUser?.uid == userId) {
                         handleFirestoreError(toLog, OperationType.LIST, path)
                     }
                     throw error
@@ -110,14 +126,16 @@ class CloudSyncRepository @Inject constructor(
     }
 
     fun observePlaylistTracks(userId: String, playlistId: String): Flow<List<Song>> = flow {
+        val firestore = db
+        val firebaseAuth = auth
         val safePlaylistId = sanitizeFirestoreId(playlistId)
-        if (userId.isBlank() || auth.currentUser?.uid != userId) {
+        if (firestore == null || firebaseAuth == null || userId.isBlank() || firebaseAuth.currentUser?.uid != userId) {
             emit(emptyList())
             return@flow
         }
         val path = "users/$userId/playlists/$safePlaylistId/tracks"
         emitAll(
-            db.collection("users").document(userId)
+            firestore.collection("users").document(userId)
                 .collection("playlists").document(safePlaylistId)
                 .collection("tracks")
                 .orderBy("position", Query.Direction.ASCENDING)
@@ -134,7 +152,7 @@ class CloudSyncRepository @Inject constructor(
                         .firstOrNull()
                     if (firestoreError == null && error is CancellationException) throw error
                     val toLog = firestoreError ?: (error as? Exception)
-                    if (toLog != null && auth.currentUser?.uid == userId) {
+                    if (toLog != null && firebaseAuth.currentUser?.uid == userId) {
                         handleFirestoreError(toLog, OperationType.LIST, path)
                     }
                     throw error
@@ -143,13 +161,15 @@ class CloudSyncRepository @Inject constructor(
     }
 
     fun observeHistory(userId: String): Flow<List<Song>> = flow {
-        if (userId.isBlank() || auth.currentUser?.uid != userId) {
+        val firestore = db
+        val firebaseAuth = auth
+        if (firestore == null || firebaseAuth == null || userId.isBlank() || firebaseAuth.currentUser?.uid != userId) {
             emit(emptyList())
             return@flow
         }
         val path = "users/$userId/history"
         emitAll(
-            db.collection("users").document(userId).collection("history")
+            firestore.collection("users").document(userId).collection("history")
                 .orderBy("updatedAt", Query.Direction.DESCENDING)
                 .limit(25)
                 .snapshots()
@@ -165,7 +185,7 @@ class CloudSyncRepository @Inject constructor(
                         .firstOrNull()
                     if (firestoreError == null && error is CancellationException) throw error
                     val toLog = firestoreError ?: (error as? Exception)
-                    if (toLog != null && auth.currentUser?.uid == userId) {
+                    if (toLog != null && firebaseAuth.currentUser?.uid == userId) {
                         handleFirestoreError(toLog, OperationType.LIST, path)
                     }
                     throw error
@@ -175,10 +195,11 @@ class CloudSyncRepository @Inject constructor(
 
     suspend fun syncLikedSong(song: Song, liked: Boolean): Result<Unit> {
         val safeId = sanitizeFirestoreId(song.id)
-        var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}/likedSongs/$safeId"
+        var docPath = "users/${auth?.currentUser?.uid ?: "unauthenticated"}/likedSongs/$safeId"
         return try {
+            val firestore = db ?: return Result.failure(IllegalStateException("Cloud sync is not configured in this build."))
             val uid = requireUserId()
-            val docRef = db.collection("users").document(uid).collection("likedSongs").document(safeId)
+            val docRef = firestore.collection("users").document(uid).collection("likedSongs").document(safeId)
             docPath = docRef.path
             if (!liked) {
                 docRef.delete().await()
@@ -211,10 +232,11 @@ class CloudSyncRepository @Inject constructor(
         val safeId = sanitizeFirestoreId(playlistId)
         val trimmedName = name.trim().take(120)
         require(trimmedName.isNotEmpty()) { "Playlist name must not be blank" }
-        var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}/playlists/$safeId"
+        var docPath = "users/${auth?.currentUser?.uid ?: "unauthenticated"}/playlists/$safeId"
         return try {
+            val firestore = db ?: return Result.failure(IllegalStateException("Cloud sync is not configured in this build."))
             val uid = requireUserId()
-            val docRef = db.collection("users").document(uid).collection("playlists").document(safeId)
+            val docRef = firestore.collection("users").document(uid).collection("playlists").document(safeId)
             docPath = docRef.path
             val payload = mapOf(
                 "name" to trimmedName,
@@ -243,10 +265,11 @@ class CloudSyncRepository @Inject constructor(
         val safeId = sanitizeFirestoreId(playlistId)
         val trimmedName = name.trim().take(120)
         require(trimmedName.isNotEmpty()) { "Playlist name must not be blank" }
-        var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}/playlists/$safeId"
+        var docPath = "users/${auth?.currentUser?.uid ?: "unauthenticated"}/playlists/$safeId"
         return try {
+            val firestore = db ?: return Result.failure(IllegalStateException("Cloud sync is not configured in this build."))
             val uid = requireUserId()
-            val docRef = db.collection("users").document(uid).collection("playlists").document(safeId)
+            val docRef = firestore.collection("users").document(uid).collection("playlists").document(safeId)
             docPath = docRef.path
             val updates = mapOf(
                 "name" to trimmedName,
@@ -266,10 +289,11 @@ class CloudSyncRepository @Inject constructor(
 
     suspend fun deletePlaylist(playlistId: String): Result<Unit> {
         val safeId = sanitizeFirestoreId(playlistId)
-        var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}/playlists/$safeId"
+        var docPath = "users/${auth?.currentUser?.uid ?: "unauthenticated"}/playlists/$safeId"
         return try {
+            val firestore = db ?: return Result.failure(IllegalStateException("Cloud sync is not configured in this build."))
             val uid = requireUserId()
-            val docRef = db.collection("users").document(uid).collection("playlists").document(safeId)
+            val docRef = firestore.collection("users").document(uid).collection("playlists").document(safeId)
             docPath = docRef.path
             val tracks = docRef.collection("tracks").get().await()
             tracks.documents.forEach { it.reference.delete().await() }
@@ -291,10 +315,11 @@ class CloudSyncRepository @Inject constructor(
     ): Result<Unit> {
         val safePlaylistId = sanitizeFirestoreId(playlistId)
         val safeSongId = sanitizeFirestoreId(song.id)
-        var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}/playlists/$safePlaylistId/tracks/$safeSongId"
+        var docPath = "users/${auth?.currentUser?.uid ?: "unauthenticated"}/playlists/$safePlaylistId/tracks/$safeSongId"
         return try {
+            val firestore = db ?: return Result.failure(IllegalStateException("Cloud sync is not configured in this build."))
             val uid = requireUserId()
-            val playlistRef = db.collection("users").document(uid).collection("playlists").document(safePlaylistId)
+            val playlistRef = firestore.collection("users").document(uid).collection("playlists").document(safePlaylistId)
             val trackRef = playlistRef.collection("tracks").document(safeSongId)
             docPath = trackRef.path
             val exists = trackRef.get().await().exists()
@@ -331,10 +356,11 @@ class CloudSyncRepository @Inject constructor(
     ): Result<Unit> {
         val safePlaylistId = sanitizeFirestoreId(playlistId)
         val safeSongId = sanitizeFirestoreId(songId)
-        var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}/playlists/$safePlaylistId/tracks/$safeSongId"
+        var docPath = "users/${auth?.currentUser?.uid ?: "unauthenticated"}/playlists/$safePlaylistId/tracks/$safeSongId"
         return try {
+            val firestore = db ?: return Result.failure(IllegalStateException("Cloud sync is not configured in this build."))
             val uid = requireUserId()
-            val playlistRef = db.collection("users").document(uid).collection("playlists").document(safePlaylistId)
+            val playlistRef = firestore.collection("users").document(uid).collection("playlists").document(safePlaylistId)
             val trackRef = playlistRef.collection("tracks").document(safeSongId)
             docPath = trackRef.path
             trackRef.delete().await()
@@ -355,10 +381,11 @@ class CloudSyncRepository @Inject constructor(
 
     suspend fun recordPlayHistory(song: Song): Result<Unit> {
         val safeId = sanitizeFirestoreId(song.id)
-        var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}/history/$safeId"
+        var docPath = "users/${auth?.currentUser?.uid ?: "unauthenticated"}/history/$safeId"
         return try {
+            val firestore = db ?: return Result.failure(IllegalStateException("Cloud sync is not configured in this build."))
             val uid = requireUserId()
-            val docRef = db.collection("users").document(uid).collection("history").document(safeId)
+            val docRef = firestore.collection("users").document(uid).collection("history").document(safeId)
             docPath = docRef.path
             val snapshot = docRef.get().await()
             if (snapshot.exists()) {
