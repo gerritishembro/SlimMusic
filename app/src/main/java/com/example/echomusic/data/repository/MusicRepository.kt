@@ -343,7 +343,7 @@ class MusicRepository @Inject constructor(
                 "neo soul jazz groove",
                 "chill deep house",
                 "acoustic indie folk",
-                "melodic lo-fi beats",
+                "melodic chill pop",
                 "uk garage dance"
             )
         } else {
@@ -524,16 +524,9 @@ class MusicRepository @Inject constructor(
             }
             .distinctBy { it.id }
 
-        if (combined.isNotEmpty()) {
-            combined.take(limit).map { mergeLocalFlags(it) }
-        } else {
-            val fallbackFeed = sourceProvider.getHomeFeed(null).getOrNull()?.quickPicks.orEmpty()
-            fallbackFeed
-                .filter { it.id != seedSong.id && it.id !in dislikedIds }
-                .distinctBy { it.id }
-                .take(limit)
-                .map { mergeLocalFlags(it) }
-        }
+        // Only return real related/taste matches. Never fill the auto-queue with unrelated feed
+        // picks (that is what used to drop random lo-fi tracks into playback).
+        combined.take(limit).map { mergeLocalFlags(it) }
     }
 
     suspend fun pickRandomRecommendedSong(excludeId: String? = null): Song? = coroutineScope {

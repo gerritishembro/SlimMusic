@@ -196,12 +196,12 @@ class ExtendedInnertubeExtractor @Inject constructor(
         }
         var winner: StreamResolution? = null
         try {
-            repeat(futures.size) {
-                val future = completion.poll(5500L, TimeUnit.MILLISECONDS) ?: return@repeat
+            for (i in futures.indices) {
+                val future = completion.poll(5500L, TimeUnit.MILLISECONDS) ?: break
                 val res = runCatching { future.get() }.getOrNull()
                 if (res != null) {
                     winner = res
-                    return@repeat
+                    break
                 }
             }
         } finally {

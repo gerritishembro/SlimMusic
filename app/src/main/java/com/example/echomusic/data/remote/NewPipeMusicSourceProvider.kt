@@ -256,176 +256,21 @@ class NewPipeMusicSourceProvider @Inject constructor(
                     fallbackToAudioIfNoVideo = fallbackToAudioIfNoVideo,
                     excludeUrls = excludeUrls,
                     allowHls = allowHls,
-                    preferredEngine = preferredEngine
+                    preferredEngine = preferredEngine,
+                    allowMirrors = allowCrossSourceFallback
                 )
                 if (ytStream != null) {
                     return@runCatching ytStream
                 }
             }
 
-            if (!allowCrossSourceFallback) {
-                error(
-                    if (requireVideoOnly) "No playable video stream available for video $videoId"
-                    else "No playable audio stream available for track $videoId"
-                )
-            }
-
-            val fallbackQuery = buildFallbackQuery(titleHint, artistHint)
-
-            if (requireVideoOnly) {
-                if (fallbackQuery.isNotBlank()) {
-                    val altVideos = withTimeoutOrNull(5500L) {
-                        runInterruptible {
-                            searchYouTubeCategory(fallbackQuery, "videos", isVideo = true, collectionType = CollectionType.PLAYLIST).videos
-                        }
-                    }.orEmpty().filter { it.id != videoId }
-                    for (candidate in rankFallbackCandidates(altVideos, titleHint, artistHint).take(3)) {
-                        resolveYouTubeStream(
-                            videoId = candidate.id,
-                            quality = quality,
-                            preferVideo = true,
-                            fallbackToAudioIfNoVideo = false,
-                            excludeUrls = excludeUrls,
-                            allowHls = allowHls,
-                            preferredEngine = preferredEngine
-                        )?.let { return@runCatching it }
-                    }
-                }
-                error("No playable video stream available for video $videoId")
-            }
-
-            if (fallbackQuery.isNotBlank()) {
-                coroutineScope {
-                    val ytAltDeferred = async {
-                        withTimeoutOrNull(6000L) {
-                            runInterruptible {
-                                val songs = searchYouTubeCategory(
-                                    fallbackQuery,
-                                    "music_songs",
-                                    isVideo = false,
-                                    collectionType = CollectionType.PLAYLIST
-                                ).songs
-                                val vids = if (preferVideo) {
-                                    searchYouTubeCategory(
-                                        fallbackQuery,
-                                        "videos",
-                                        isVideo = true,
-                                        collectionType = CollectionType.PLAYLIST
-                                    ).videos
-                                } else {
-                                    searchYouTubeCategory(
-                                        fallbackQuery,
-                                        "videos",
-                                        isVideo = false,
-                                        collectionType = CollectionType.PLAYLIST
-                                    ).songs.take(4)
-                                }
-                                (songs + vids).filter { it.id != videoId }
-                            }
-                        }.orEmpty()
-                    }
-                    val scDeferred = async {
-                        withTimeoutOrNull(5500L) {
-                            runInterruptible {
-                                searchSoundCloud(fallbackQuery, SearchFilter.SONGS).songs
-                                    .filter { it.id != videoId }
-                            }
-                        }.orEmpty()
-                    }
-                    val audiusDeferred = async {
-                        withTimeoutOrNull(5500L) {
-                            audiusApiService.searchTracks(fallbackQuery, limit = 6)
-                                .filter { it.id != videoId }
-                        }.orEmpty()
-                    }
-                    val bcDeferred = async {
-                        withTimeoutOrNull(4500L) {
-                            runInterruptible {
-                                bravePipeEngine.searchBandcamp(fallbackQuery).map { (song, url) ->
-                                    bandcampUrlMap[song.id] = url
-                                    song
-                                }
-                            }
-                        }.orEmpty()
-                    }
-
-                    val ytCandidates = rankFallbackCandidates(ytAltDeferred.await(), titleHint, artistHint)
-                    val scCandidates = rankFallbackCandidates(scDeferred.await(), titleHint, artistHint)
-                    val audiusCandidates = rankFallbackCandidates(audiusDeferred.await(), titleHint, artistHint)
-                    val bcCandidates = rankFallbackCandidates(bcDeferred.await(), titleHint, artistHint)
-
-                    // 1. Try best matching YouTube Music / Video alternate upload via selected engine cascade
-                    for (candidate in ytCandidates.take(4)) {
-                        resolveYouTubeStream(
-                            videoId = candidate.id,
-                            quality = quality,
-                            preferVideo = preferVideo,
-                            fallbackToAudioIfNoVideo = true,
-                            excludeUrls = excludeUrls,
-                            allowHls = allowHls,
-                            preferredEngine = preferredEngine
-                        )?.let { return@coroutineScope it }
-                    }
-
-                    // 2. Try matching SoundCloud tracks (NewPipe + SoundCloud v2 API)
-                    for (candidate in scCandidates.take(3)) {
-                        val scUrl = decodeSoundCloudUrl(candidate.id) ?: continue
-                        bravePipeEngine.resolveSoundCloud(scUrl, quality, excludeUrls, allowHls)
-                            ?.let { return@coroutineScope it }
-                    }
-
-                    // 3. Try matching Audius tracks
-                    for (candidate in audiusCandidates.take(3)) {
-                        audiusApiService.resolveStreamUrl(candidate.id, excludeUrls)?.let { return@coroutineScope it }
-                    }
-
-                    // 4. Try matching Bandcamp tracks via BravePipe (NewPipe)
-                    for (candidate in bcCandidates.take(2)) {
-                        val bcUrl = bandcampUrlMap[candidate.id] ?: continue
-                        bravePipeEngine.resolveBandcampUrl(bcUrl, quality, excludeUrls)
-                            ?.let { return@coroutineScope it }
-                    }
-
-                    // 5. Title-only / Unicode-safe broad retry if query had extra artist/remix/featuring text
-                    val cleanTitleOnly = buildFallbackQuery(titleHint, null)
-                    val shortKeyword = fallbackQuery
-                        .replace(Regex("[^\\p{L}\\p{N} ]"), " ")
-                        .split(Regex("\\s+"))
-                        .filter { it.length >= 2 }
-                        .take(4)
-                        .joinToString(" ")
-                    val broadQuery = listOf(cleanTitleOnly, shortKeyword)
-                        .firstOrNull { it.isNotBlank() && !it.equals(fallbackQuery, ignoreCase = true) }
-
-                    if (!broadQuery.isNullOrBlank()) {
-                        val ytBroad = withTimeoutOrNull(5000L) {
-                            runInterruptible {
-                                searchYouTubeCategory(broadQuery, "music_songs", isVideo = false, collectionType = CollectionType.PLAYLIST).songs
-                            }
-                        }.orEmpty().filter { it.id != videoId }
-                        for (candidate in rankFallbackCandidates(ytBroad, titleHint, artistHint).take(2)) {
-                            resolveYouTubeStream(
-                                videoId = candidate.id,
-                                quality = quality,
-                                preferVideo = preferVideo,
-                                fallbackToAudioIfNoVideo = true,
-                                excludeUrls = excludeUrls,
-                                allowHls = allowHls,
-                                preferredEngine = preferredEngine
-                            )?.let { return@coroutineScope it }
-                        }
-                        val audiusBroad = withTimeoutOrNull(4000L) {
-                            audiusApiService.searchTracks(broadQuery, limit = 4)
-                        }.orEmpty().filter { it.id != videoId }
-                        for (candidate in rankFallbackCandidates(audiusBroad, titleHint, artistHint).take(2)) {
-                            audiusApiService.resolveStreamUrl(candidate.id, excludeUrls)?.let { return@coroutineScope it }
-                        }
-                    }
-                    null
-                }?.let { return@runCatching it }
-            }
-
-            error("No playable audio stream available for track $videoId")
+            // Never substitute another song when this track cannot be resolved: if the real
+            // stream is unavailable, report a clear error instead of silently playing a different
+            // (random) track. Same-track backup mirrors are handled inside resolveYouTubeStream.
+            error(
+                if (requireVideoOnly) "No playable video stream available for video $videoId"
+                else "No playable audio stream available for track $videoId"
+            )
         }.onFailure {
             if (it is CancellationException) throw it
             Log.w(TAG, "resolveStream failed for id=$videoId engine=$preferredEngine preferVideo=$preferVideo title=$titleHint", it)
@@ -476,19 +321,6 @@ class NewPipeMusicSourceProvider @Inject constructor(
 
                     var quickPicks = (audiusTracks + scTracks).distinctBy { it.id }
                     var collections = audiusPlaylists
-
-                    if (quickPicks.isEmpty()) {
-                        val ytFallback = withTimeoutOrNull(SOURCE_TIMEOUT_MS) {
-                            searchYouTubeCategory(
-                                if (mood.isNullOrBlank() || mood == "All") "lofi chill beats" else "$mood music",
-                                "music_songs",
-                                isVideo = false,
-                                collectionType = CollectionType.PLAYLIST
-                            )
-                        } ?: SearchResults()
-                        quickPicks = ytFallback.songs
-                        if (collections.isEmpty()) collections = ytFallback.collections
-                    }
 
                     if (quickPicks.isEmpty()) {
                         val kioskExtractor = youtubeService.kioskList.defaultKioskExtractor
@@ -786,7 +618,8 @@ class NewPipeMusicSourceProvider @Inject constructor(
         fallbackToAudioIfNoVideo: Boolean = true,
         excludeUrls: Set<String> = emptySet(),
         allowHls: Boolean = true,
-        preferredEngine: StreamEngine = StreamEngine.AUTO
+        preferredEngine: StreamEngine = StreamEngine.AUTO,
+        allowMirrors: Boolean = true
     ): StreamResolution? {
         return when (preferredEngine) {
             StreamEngine.EXTENDED_INNERTUBE -> {
@@ -806,14 +639,14 @@ class NewPipeMusicSourceProvider @Inject constructor(
                         excludeUrls = excludeUrls,
                         allowHls = allowHls
                     )
-                    ?: youTubeFallbackExtractor.resolveProxyMirrors(
+                    ?: if (allowMirrors) youTubeFallbackExtractor.resolveProxyMirrors(
                         videoId = videoId,
                         quality = quality,
                         preferVideo = preferVideo,
                         fallbackToAudioIfNoVideo = fallbackToAudioIfNoVideo,
                         excludeUrls = excludeUrls,
                         allowHls = allowHls
-                    )
+                    ) else null
             }
 
             StreamEngine.BRAVE_PIPE -> {
@@ -833,14 +666,14 @@ class NewPipeMusicSourceProvider @Inject constructor(
                         excludeUrls = excludeUrls,
                         allowHls = allowHls
                     )
-                    ?: youTubeFallbackExtractor.resolveProxyMirrors(
+                    ?: if (allowMirrors) youTubeFallbackExtractor.resolveProxyMirrors(
                         videoId = videoId,
                         quality = quality,
                         preferVideo = preferVideo,
                         fallbackToAudioIfNoVideo = fallbackToAudioIfNoVideo,
                         excludeUrls = excludeUrls,
                         allowHls = allowHls
-                    )
+                    ) else null
             }
 
             StreamEngine.AUTO -> {
@@ -872,12 +705,12 @@ class NewPipeMusicSourceProvider @Inject constructor(
                     )
                     var winner: StreamResolution? = null
                     try {
-                        repeat(tasks.size) {
-                            val finished = completion.poll(9500L, java.util.concurrent.TimeUnit.MILLISECONDS) ?: return@repeat
+                        for (i in tasks.indices) {
+                            val finished = completion.poll(7000L, java.util.concurrent.TimeUnit.MILLISECONDS) ?: break
                             val candidate = runCatching { finished.get() }.getOrNull()
                             if (candidate != null) {
                                 winner = candidate
-                                return@repeat
+                                break
                             }
                         }
                     } finally {
@@ -895,14 +728,14 @@ class NewPipeMusicSourceProvider @Inject constructor(
                         excludeUrls = excludeUrls,
                         allowHls = allowHls
                     )
-                    ?: youTubeFallbackExtractor.resolveProxyMirrors(
+                    ?: if (allowMirrors) youTubeFallbackExtractor.resolveProxyMirrors(
                         videoId = videoId,
                         quality = quality,
                         preferVideo = preferVideo,
                         fallbackToAudioIfNoVideo = fallbackToAudioIfNoVideo,
                         excludeUrls = excludeUrls,
                         allowHls = allowHls
-                    )
+                    ) else null
             }
         }
     }

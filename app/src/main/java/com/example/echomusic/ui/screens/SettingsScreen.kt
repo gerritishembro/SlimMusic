@@ -6,6 +6,9 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,6 +40,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScaffoldDefaults
+import androidx.compose.material3.Slider
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -66,6 +70,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.echomusic.domain.model.AudioQuality
 import com.example.echomusic.domain.model.StreamEngine
+import com.example.echomusic.domain.model.ThemePreset
 import com.example.echomusic.ui.authStateFlow
 import com.example.echomusic.ui.safeCurrentFirebaseUser
 import com.example.echomusic.ui.components.FlatSolidButton
@@ -79,6 +84,7 @@ import com.example.echomusic.ui.viewmodel.SettingsViewModel
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -96,9 +102,17 @@ fun SettingsScreen(
     val credentialManager = remember(context) { CredentialManager.create(context) }
 
     val audioQuality by viewModel.audioQuality.collectAsStateWithLifecycle()
+    val themePreset by viewModel.themePreset.collectAsStateWithLifecycle()
     val dynamicArtworkAccent by viewModel.dynamicArtworkAccent.collectAsStateWithLifecycle()
     val pureAmoledBlack by viewModel.pureAmoledBlack.collectAsStateWithLifecycle()
+    val gaplessPlayback by viewModel.gaplessPlayback.collectAsStateWithLifecycle()
     val crossfadeSeconds by viewModel.crossfadeSeconds.collectAsStateWithLifecycle()
+    val playbackSpeed by viewModel.playbackSpeed.collectAsStateWithLifecycle()
+    val ambientGlowIntensity by viewModel.ambientGlowIntensity.collectAsStateWithLifecycle()
+    val slimLineAccents by viewModel.slimLineAccents.collectAsStateWithLifecycle()
+    val compactRows by viewModel.compactRows.collectAsStateWithLifecycle()
+    val autoPlayVideo by viewModel.autoPlayVideo.collectAsStateWithLifecycle()
+    val maxCacheSizeMb by viewModel.maxCacheSizeMb.collectAsStateWithLifecycle()
     val hapticsEnabled by viewModel.hapticsEnabled.collectAsStateWithLifecycle()
     val streamEngine by viewModel.streamEngine.collectAsStateWithLifecycle()
     val crossSourceFallback by viewModel.crossSourceFallback.collectAsStateWithLifecycle()
@@ -130,6 +144,28 @@ fun SettingsScreen(
     var showImportPlaylistDialog by remember { mutableStateOf(false) }
     var importPlaylistUrl by remember { mutableStateOf("") }
     var engineMenuExpanded by remember { mutableStateOf(false) }
+    var themeMenuExpanded by remember { mutableStateOf(false) }
+
+    val legacyGoogleLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        completeLegacyGoogleSignIn(
+            context = context,
+            resultCode = result.resultCode,
+            data = result.data,
+            onAuthSuccess = {
+                haptics.confirm()
+                authLoading = false
+                scope.launch { snackbarHostState.showSnackbar("Signed in and syncing library") }
+            },
+            onAuthError = { msg ->
+                authLoading = false
+                authError = msg
+            },
+            onAuthCancelled = { authLoading = false },
+            scope = scope
+        )
+    }
 
     Scaffold(
         topBar = {
@@ -197,6 +233,68 @@ fun SettingsScreen(
                             }
                         )
 
+                        AnimatedVisibility(
+                            visible = crossfadeSeconds > 0,
+                            enter = fadeIn() + androidx.compose.animation.expandVertically(),
+                            exit = fadeOut() + androidx.compose.animation.shrinkVertically()
+                        ) {
+                            SettingsSliderRow(
+                                title = "Crossfade duration",
+                                valueLabel = "${crossfadeSeconds}s",
+                                value = crossfadeSeconds.toFloat(),
+                                valueRange = 1f..12f,
+                                steps = 10,
+                                testTag = "crossfade_duration_slider",
+                                onValueChange = { value ->
+                                    val seconds = value.roundToInt().coerceIn(1, 12)
+                                    if (seconds != crossfadeSeconds) {
+                                        haptics.tick()
+                                        viewModel.setCrossfadeSeconds(seconds)
+                                    }
+                                },
+                                modifier = Modifier.padding(horizontal = 4.dp)
+                            )
+                        }
+
+                        SettingsSwitchRow(
+                            title = "Gapless playback",
+                            subtitle = "Continue seamlessly into the next track",
+                            checked = gaplessPlayback,
+                            testTag = "gapless_switch",
+                            onToggle = {
+                                haptics.tick()
+                                viewModel.setGaplessPlayback(it)
+                            }
+                        )
+
+                        SettingsSliderRow(
+                            title = "Playback speed",
+                            valueLabel = "%.2fx".format(playbackSpeed),
+                            value = playbackSpeed,
+                            valueRange = 0.5f..2.0f,
+                            steps = 14,
+                            testTag = "playback_speed_slider",
+                            onValueChange = { value ->
+                                val speed = (value * 20f).roundToInt() / 20f
+                                if (speed != playbackSpeed) {
+                                    haptics.tick()
+                                    viewModel.setPlaybackSpeed(speed)
+                                }
+                            },
+                            modifier = Modifier.padding(horizontal = 4.dp)
+                        )
+
+                        SettingsSwitchRow(
+                            title = "Autoplay video",
+                            subtitle = "Show video automatically when a track has one",
+                            checked = autoPlayVideo,
+                            testTag = "autoplay_video_switch",
+                            onToggle = {
+                                haptics.tick()
+                                viewModel.setAutoPlayVideo(it)
+                            }
+                        )
+
                         SettingsSwitchRow(
                             title = "High audio quality",
                             subtitle = when (audioQuality) {
@@ -243,8 +341,8 @@ fun SettingsScreen(
                         }
 
                         SettingsSwitchRow(
-                            title = "Cross-source fallback",
-                            subtitle = "Automatically resolve across backup sources",
+                            title = "Backup stream mirrors",
+                            subtitle = "Try backup mirrors for the same track when the main stream fails",
                             checked = crossSourceFallback,
                             testTag = "cross_source_fallback_switch",
                             onToggle = {
@@ -258,6 +356,36 @@ fun SettingsScreen(
                 // Section 2: Appearance
                 item(key = "settings_appearance") {
                     SettingsGroup(title = "Appearance") {
+                        Box {
+                            SettingsActionRow(
+                                title = "Theme preset",
+                                subtitle = themePreset.displayName,
+                                buttonLabel = "Change",
+                                onButtonClick = { themeMenuExpanded = true }
+                            )
+                            DropdownMenu(
+                                expanded = themeMenuExpanded,
+                                onDismissRequest = { themeMenuExpanded = false },
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                            ) {
+                                ThemePreset.entries.forEach { preset ->
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                text = preset.displayName,
+                                                color = if (preset == themePreset) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                            )
+                                        },
+                                        onClick = {
+                                            haptics.tick()
+                                            themeMenuExpanded = false
+                                            viewModel.setThemePreset(preset)
+                                        }
+                                    )
+                                }
+                            }
+                        }
+
                         SettingsSwitchRow(
                             title = "Dynamic cover tinting",
                             subtitle = "Adapt dark palette accent to album cover",
@@ -269,6 +397,23 @@ fun SettingsScreen(
                             }
                         )
 
+                        SettingsSliderRow(
+                            title = "Ambient glow",
+                            valueLabel = "${(ambientGlowIntensity * 100f).roundToInt()}%",
+                            value = ambientGlowIntensity,
+                            valueRange = 0f..1f,
+                            steps = 9,
+                            testTag = "ambient_glow_slider",
+                            onValueChange = { value ->
+                                val stepped = (value * 10f).roundToInt() / 10f
+                                if (stepped != ambientGlowIntensity) {
+                                    haptics.tick()
+                                    viewModel.setAmbientGlowIntensity(stepped)
+                                }
+                            },
+                            modifier = Modifier.padding(horizontal = 4.dp)
+                        )
+
                         SettingsSwitchRow(
                             title = "Pure AMOLED black",
                             subtitle = "True #000000 canvas instead of deep slate",
@@ -277,6 +422,28 @@ fun SettingsScreen(
                             onToggle = {
                                 haptics.tick()
                                 viewModel.setPureAmoledBlack(it)
+                            }
+                        )
+
+                        SettingsSwitchRow(
+                            title = "Slim line accents",
+                            subtitle = "Thin hairline accents on cards and dividers",
+                            checked = slimLineAccents,
+                            testTag = "slim_line_accents_switch",
+                            onToggle = {
+                                haptics.tick()
+                                viewModel.setSlimLineAccents(it)
+                            }
+                        )
+
+                        SettingsSwitchRow(
+                            title = "Compact rows",
+                            subtitle = "Fit more tracks on screen with tighter rows",
+                            checked = compactRows,
+                            testTag = "compact_rows_switch",
+                            onToggle = {
+                                haptics.tick()
+                                viewModel.setCompactRows(it)
                             }
                         )
 
@@ -320,6 +487,23 @@ fun SettingsScreen(
                                     }
                                 }
                             }
+                        )
+
+                        SettingsSliderRow(
+                            title = "Offline cache limit",
+                            valueLabel = "$maxCacheSizeMb MB",
+                            value = maxCacheSizeMb.toFloat(),
+                            valueRange = 128f..2048f,
+                            steps = 14,
+                            testTag = "cache_limit_slider",
+                            onValueChange = { value ->
+                                val sizeMb = ((value / 128f).roundToInt() * 128).coerceIn(128, 2048)
+                                if (sizeMb != maxCacheSizeMb) {
+                                    haptics.tick()
+                                    viewModel.setMaxCacheSizeMb(sizeMb)
+                                }
+                            },
+                            modifier = Modifier.padding(horizontal = 4.dp)
                         )
 
                         SettingsActionRow(
@@ -382,6 +566,15 @@ fun SettingsScreen(
                                             scope = scope,
                                             onAuthCancelled = {
                                                 authLoading = false
+                                            },
+                                            onFallbackToLegacy = {
+                                                val intent = buildLegacyGoogleSignInIntent(context)
+                                                if (intent == null) {
+                                                    authLoading = false
+                                                    authError = "Unable to launch Google Sign-In on this device"
+                                                } else {
+                                                    legacyGoogleLauncher.launch(intent)
+                                                }
                                             }
                                         )
                                     },
@@ -411,6 +604,7 @@ fun SettingsScreen(
                                 buttonTestTag = "sign_out_button",
                                 onButtonClick = {
                                     signOutUser(
+                                        context = context,
                                         credentialManager = credentialManager,
                                         scope = scope,
                                         beforeSignOut = onBeforeSignOut,
@@ -561,6 +755,50 @@ private fun SettingsSwitchRow(
             checked = checked,
             onCheckedChange = onToggle,
             modifier = Modifier.testTag(testTag)
+        )
+    }
+}
+
+@Composable
+private fun SettingsSliderRow(
+    title: String,
+    valueLabel: String,
+    value: Float,
+    valueRange: ClosedFloatingPointRange<Float>,
+    steps: Int,
+    testTag: String,
+    onValueChange: (Float) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = valueLabel,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+        Slider(
+            value = value,
+            onValueChange = onValueChange,
+            valueRange = valueRange,
+            steps = steps,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag(testTag)
         )
     }
 }

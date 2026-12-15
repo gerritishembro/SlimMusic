@@ -327,9 +327,11 @@ class PlayerConnection @Inject constructor(
                     return@launch
                 }
             }
+            _isPlaying.value = false
             _isBuffering.value = false
+            withController { mc -> runCatching { mc.pause() } }
             _playbackError.value = originError?.let { formatFriendlyError(it) }
-                ?: "Stream connection dropped or expired — tap Skip or retry."
+                ?: "Could not play this track. Tap Play to retry or skip it."
         }
     }
 
@@ -549,9 +551,16 @@ class PlayerConnection @Inject constructor(
                 }.onFailure { err ->
                     _isPlaying.value = false
                     _isBuffering.value = false
+                    // Drop any previous queue so pressing Play cannot resume an unrelated old track.
+                    _queue.value = listOf(targetSong)
+                    _currentIndex.value = 0
+                    withController { mc ->
+                        mc.stop()
+                        mc.clearMediaItems()
+                    }
                     val rawMsg = err.localizedMessage.orEmpty()
                     _playbackError.value = if (rawMsg.contains("No playable", ignoreCase = true)) {
-                        "Could not find a playable stream for \"${targetSong.title}\". Try another stream engine in Settings."
+                        "Could not play \"${targetSong.title}\". No stream was found for this track."
                     } else {
                         rawMsg.ifBlank { "Unable to resolve stream" }
                     }
@@ -665,7 +674,14 @@ class PlayerConnection @Inject constructor(
                             dataSourceFactory.putCachedResolution(song.id, res, preferVideo = false)
                         }
                     }.onFailure { err ->
+                        _isPlaying.value = false
                         _isBuffering.value = false
+                        _queue.value = listOf(song)
+                        _currentIndex.value = 0
+                        withController { mc ->
+                            mc.stop()
+                            mc.clearMediaItems()
+                        }
                         _playbackError.value = err.localizedMessage ?: "Unable to preview track"
                         return@launch
                     }
