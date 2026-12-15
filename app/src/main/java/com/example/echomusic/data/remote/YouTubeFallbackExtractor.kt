@@ -5,6 +5,11 @@ import com.example.echomusic.domain.model.AudioQuality
 import com.example.echomusic.domain.model.StreamResolution
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -115,6 +120,11 @@ class YouTubeFallbackExtractor @Inject constructor(
 
     fun invalidateInnertubeSession() {
         extendedInnertubeExtractor.invalidateVisitorData()
+    }
+
+    fun lastFailureReason(videoId: String): String? {
+        val cleanId = extractCleanVideoId(videoId) ?: return null
+        return extendedInnertubeExtractor.lastFailureReason(cleanId)
     }
 
     fun resolveFallbackStream(
@@ -512,6 +522,58 @@ class YouTubeFallbackExtractor @Inject constructor(
         }.getOrNull()
     }
 
+    @Volatile
+    private var liveInvidiousBases: List<String> = emptyList()
+
+    @Volatile
+    private var liveInvidiousFetchedAtMs: Long = 0L
+
+    private val mirrorListLock = Any()
+
+    /**
+     * Fetches the current public Invidious API instances (many of the hardcoded ones are offline),
+     * and falls back to the static list when the index cannot be reached.
+     */
+    private fun invidiousInstanceBases(): List<String> {
+        val now = System.currentTimeMillis()
+        val cached = liveInvidiousBases
+        if (cached.isNotEmpty() && now - liveInvidiousFetchedAtMs < MIRROR_LIST_TTL_MS) {
+            return (cached + INVIDIOUS_INSTANCES).distinct()
+        }
+        synchronized(mirrorListLock) {
+            val now2 = System.currentTimeMillis()
+            if (liveInvidiousBases.isNotEmpty() && now2 - liveInvidiousFetchedAtMs < MIRROR_LIST_TTL_MS) {
+                return (liveInvidiousBases + INVIDIOUS_INSTANCES).distinct()
+            }
+            val fetched = runCatching {
+                val req = Request.Builder()
+                    .url("https://api.invidious.io/instances.json?sort_by=type,users")
+                    .header("User-Agent", StreamRequestHeaders.CHROME_USER_AGENT)
+                    .get()
+                    .build()
+                apiClient.newCall(req).execute().use { resp ->
+                    if (!resp.isSuccessful) return@use emptyList()
+                    val body = resp.body?.string().orEmpty()
+                    if (body.isBlank()) return@use emptyList()
+                    json.parseToJsonElement(body).jsonArray.mapNotNull { entry ->
+                        val info = entry.jsonArray.getOrNull(1)?.jsonObject ?: return@mapNotNull null
+                        val type = info["type"]?.jsonPrimitive?.contentOrNull
+                        val api = info["api"]?.jsonPrimitive?.booleanOrNull
+                        val uri = info["uri"]?.jsonPrimitive?.contentOrNull
+                        uri?.trim()?.trimEnd('/')?.takeIf {
+                            type == "https" && api != false && it.startsWith("https://")
+                        }
+                    }.distinct().take(8)
+                }
+            }.getOrDefault(emptyList())
+            if (fetched.isNotEmpty()) {
+                liveInvidiousBases = fetched
+                liveInvidiousFetchedAtMs = now2
+            }
+            return (liveInvidiousBases + INVIDIOUS_INSTANCES).distinct()
+        }
+    }
+
     private fun resolveViaInvidious(
         videoId: String,
         quality: AudioQuality,
@@ -520,7 +582,7 @@ class YouTubeFallbackExtractor @Inject constructor(
         excludeUrls: Set<String>,
         allowHls: Boolean
     ): StreamResolution? {
-        for (batch in INVIDIOUS_INSTANCES.chunked(3)) {
+        for (batch in invidiousInstanceBases().chunked(3)) {
             val result = raceMirrorBatch(batch) { base ->
                 fetchFromInvidiousInstance(
                     base = base,
@@ -724,6 +786,7 @@ class YouTubeFallbackExtractor @Inject constructor(
 
     companion object {
         private const val TAG = "YTFallbackExtractor"
+        private const val MIRROR_LIST_TTL_MS = 30L * 60L * 1000L
 
         fun isPlayableStereoAudioMime(rawMime: String?): Boolean {
             val lower = rawMime?.lowercase().orEmpty()

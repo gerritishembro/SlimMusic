@@ -33,12 +33,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.echomusic.domain.model.Song
+import com.example.echomusic.ui.theme.LocalSlimTheme
+import com.example.echomusic.ui.theme.liquidGlass
 import kotlinx.coroutines.flow.StateFlow
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -58,10 +61,24 @@ fun MiniPlayer(
 ) {
     val haptics = rememberAppHaptics()
     val accent = MaterialTheme.colorScheme.primary
+    val glassEnabled = LocalSlimTheme.current.liquidGlass
     var horizontalDragTotal by remember { mutableFloatStateOf(0f) }
     var verticalDragTotal by remember { mutableFloatStateOf(0f) }
 
-    val cardShape = RoundedCornerShape(20.dp)
+    val cardShape = if (glassEnabled) RoundedCornerShape(26.dp) else RoundedCornerShape(20.dp)
+    val surfaceModifier = if (glassEnabled) {
+        Modifier.liquidGlass(shape = cardShape, accent = accent)
+    } else {
+        Modifier
+            .clip(cardShape)
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, cardShape)
+    }
+    val transportButtonColor = if (glassEnabled) {
+        Color.White.copy(alpha = 0.12f)
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerHigh
+    }
     val prevShape = RoundedCornerShape(topStart = 16.dp, bottomStart = 16.dp, topEnd = 8.dp, bottomEnd = 8.dp)
     val nextShape = RoundedCornerShape(topStart = 8.dp, bottomStart = 8.dp, topEnd = 16.dp, bottomEnd = 16.dp)
 
@@ -69,9 +86,7 @@ fun MiniPlayer(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 10.dp)
-            .clip(cardShape)
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, cardShape)
+            .then(surfaceModifier)
             .pointerInput(song.id) {
                 detectHorizontalDragGestures(
                     onDragStart = { horizontalDragTotal = 0f },
@@ -151,7 +166,7 @@ fun MiniPlayer(
                     .size(width = 36.dp, height = 40.dp)
                     .tactilePress(prevInteraction)
                     .clip(prevShape)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .background(transportButtonColor)
                     .clickable(
                         interactionSource = prevInteraction,
                         indication = null,
@@ -190,7 +205,7 @@ fun MiniPlayer(
                     .size(width = 36.dp, height = 40.dp)
                     .tactilePress(nextInteraction)
                     .clip(nextShape)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .background(transportButtonColor)
                     .clickable(
                         interactionSource = nextInteraction,
                         indication = null,

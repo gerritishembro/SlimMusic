@@ -80,6 +80,7 @@ import com.example.echomusic.ui.components.rememberAppHaptics
 import com.example.echomusic.ui.components.rememberScrollTickHaptics
 import com.example.echomusic.ui.components.tactileClickable
 import com.example.echomusic.ui.theme.HairlineBorder
+import com.example.echomusic.ui.theme.liquidGlass
 import com.example.echomusic.ui.viewmodel.SettingsViewModel
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
@@ -117,6 +118,7 @@ fun SettingsScreen(
     val streamEngine by viewModel.streamEngine.collectAsStateWithLifecycle()
     val crossSourceFallback by viewModel.crossSourceFallback.collectAsStateWithLifecycle()
     val preventKilling by viewModel.preventKilling.collectAsStateWithLifecycle()
+    val liquidGlass by viewModel.liquidGlass.collectAsStateWithLifecycle()
     val cacheSizeBytes by viewModel.cacheSizeBytes.collectAsStateWithLifecycle()
     val isSyncingYouTube by viewModel.isSyncingYouTube.collectAsStateWithLifecycle()
     val isImportingPlaylist by viewModel.isImportingPlaylist.collectAsStateWithLifecycle()
@@ -381,6 +383,43 @@ fun SettingsScreen(
                                             themeMenuExpanded = false
                                             viewModel.setThemePreset(preset)
                                         }
+                                    )
+                                }
+                            }
+                        }
+
+                        SettingsSwitchRow(
+                            title = "Liquid Glass",
+                            subtitle = "Frosted, see-through glass player bar and queue sheet",
+                            checked = liquidGlass,
+                            testTag = "liquid_glass_switch",
+                            onToggle = {
+                                haptics.tick()
+                                viewModel.setLiquidGlass(it)
+                            }
+                        )
+
+                        if (liquidGlass) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(44.dp)
+                                        .liquidGlass(
+                                            shape = RoundedCornerShape(22.dp),
+                                            accent = MaterialTheme.colorScheme.primary
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = "Liquid Glass preview",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.onSurface
                                     )
                                 }
                             }

@@ -80,6 +80,9 @@ class SettingsViewModel @Inject constructor(
     val preventKilling: StateFlow<Boolean> = dataStoreManager.preventKilling
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), true)
 
+    val liquidGlass: StateFlow<Boolean> = dataStoreManager.liquidGlass
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), false)
+
     val sleepTimerRemainingMs: StateFlow<Long?> = playerConnection.sleepTimerRemainingMs
     val audioSessionId: StateFlow<Int> = playerConnection.audioSessionId
 
@@ -240,6 +243,10 @@ class SettingsViewModel @Inject constructor(
 
     fun setPreventKilling(enabled: Boolean) {
         viewModelScope.launch { dataStoreManager.setPreventKilling(enabled) }
+    }
+
+    fun setLiquidGlass(enabled: Boolean) {
+        viewModelScope.launch { dataStoreManager.setLiquidGlass(enabled) }
     }
 
     fun clearCache() {

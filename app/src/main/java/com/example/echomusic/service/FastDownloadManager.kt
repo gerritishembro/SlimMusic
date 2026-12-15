@@ -816,21 +816,26 @@ class FastDownloadManager @Inject constructor(
     ) {
         var cursor = initialStart
         var lastError: Throwable? = null
+        var attempts = 0
+        val hasRange = supportsRange && endByte >= 0L
 
-        for (attempt in 0 until MAX_SEGMENT_RETRIES) {
+        while (attempts < MAX_SEGMENT_RETRIES * 2) {
             if (isPaused() || isCancelled()) return
+            if (hasRange && cursor > endByte) return
             val url = activeUrlHolder[0]
+            attempts++
             try {
                 val reqBuilder = Request.Builder().url(url)
-                if (supportsRange && endByte >= cursor) {
+                if (hasRange) {
                     reqBuilder.header("Range", "bytes=$cursor-$endByte")
-                } else {
-                    // Single non-range stream retry resets from 0
+                } else if (cursor > 0L) {
+                    // Single non-range stream retry must reset and start again from byte 0
                     val deltaWritten = cursor - initialStart
                     if (deltaWritten > 0L) {
                         onResetSegment(deltaWritten)
-                        cursor = 0L
                     }
+                    cursor = 0L
+                    onCursorAdvance(segIndex, 0L, 0L)
                 }
                 downloadOkHttp.newCall(reqBuilder.build()).execute().use { resp ->
                     if (!resp.isSuccessful) {
@@ -842,7 +847,7 @@ class FastDownloadManager @Inject constructor(
                         while (coroutineContextActive() && !isPaused() && !isCancelled()) {
                             val read = input.read(buffer)
                             if (read <= 0) break
-                            val maxAllowed = if (supportsRange && endByte >= 0L) {
+                            val maxAllowed = if (hasRange) {
                                 minOf(read.toLong(), (endByte - cursor + 1L).coerceAtLeast(0L)).toInt()
                             } else {
                                 read
@@ -857,51 +862,86 @@ class FastDownloadManager @Inject constructor(
                             }
                             cursor += maxAllowed
                             onCursorAdvance(segIndex, cursor, maxAllowed.toLong())
-                            if (supportsRange && endByte >= 0L && cursor > endByte) {
+                            if (hasRange && cursor > endByte) {
                                 break
                             }
                         }
                     }
                 }
-                return
+                if (hasRange) {
+                    if (cursor > endByte) return
+                    // Connection closed cleanly before the range ended: retry the rest from the new cursor
+                    lastError = IllegalStateException("Stream ended early at $cursor of $endByte")
+                } else if (endByte >= 0L) {
+                    if (cursor > endByte) return
+                    lastError = IllegalStateException("Stream ended early at $cursor of $endByte")
+                } else {
+                    return
+                }
+                if (isPaused() || isCancelled()) return
+                delay(200L)
             } catch (ce: CancellationException) {
                 throw ce
             } catch (t: Throwable) {
                 lastError = t
                 if (isPaused() || isCancelled()) return
-                val code = (t as? HttpSegmentException)?.code ?: 0
-                if (code == 403 || code == 404 || code == 410 || attempt >= 1) {
-                    synchronized(activeUrlHolder) {
-                        if (activeUrlHolder[0] == url) {
-                            excludedUrls += url
-                            val next = synchronized(fallbackCandidates) {
-                                if (fallbackCandidates.isNotEmpty()) fallbackCandidates.removeFirst() else null
-                            }
-                            if (next != null) {
-                                activeUrlHolder[0] = next
-                            } else {
-                                val fresh = kotlinx.coroutines.runBlocking {
-                                    musicRepository.resolveStreamForDownload(
-                                        song = song,
-                                        excludeUrls = excludedUrls,
-                                        allowHls = false
-                                    ).getOrNull()
-                                }
-                                if (fresh != null && !fresh.isHls) {
-                                    dataSourceFactory.putCachedResolution(song.id, fresh, song.isVideo)
-                                    activeUrlHolder[0] = fresh.streamUrl
-                                    synchronized(fallbackCandidates) {
-                                        fresh.fallbackUrls.forEach { fallbackCandidates.add(it) }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-                delay(350L * (attempt + 1))
+                rotateDownloadUrl(
+                    song = song,
+                    failedUrl = url,
+                    activeUrlHolder = activeUrlHolder,
+                    fallbackCandidates = fallbackCandidates,
+                    excludedUrls = excludedUrls
+                )
+                delay(350L * attempts.coerceAtMost(3))
             }
         }
         throw lastError ?: IllegalStateException("Segment $segIndex failed")
+    }
+
+    private suspend fun rotateDownloadUrl(
+        song: Song,
+        failedUrl: String,
+        activeUrlHolder: Array<String>,
+        fallbackCandidates: ArrayDeque<String>,
+        excludedUrls: MutableSet<String>
+    ) {
+        val needsFreshResolve = synchronized(activeUrlHolder) {
+            if (activeUrlHolder[0] != failedUrl) {
+                false
+            } else {
+                synchronized(excludedUrls) { excludedUrls += failedUrl }
+                val next = synchronized(fallbackCandidates) {
+                    if (fallbackCandidates.isNotEmpty()) fallbackCandidates.removeFirst() else null
+                }
+                if (next != null) {
+                    activeUrlHolder[0] = next
+                    false
+                } else {
+                    true
+                }
+            }
+        }
+        if (!needsFreshResolve) return
+        val fresh = musicRepository.resolveStreamForDownload(
+            song = song,
+            excludeUrls = synchronized(excludedUrls) { excludedUrls.toSet() },
+            allowHls = false
+        ).getOrNull() ?: return
+        if (fresh.isHls || fresh.streamUrl.isBlank()) return
+        dataSourceFactory.putCachedResolution(song.id, fresh, song.isVideo)
+        synchronized(activeUrlHolder) {
+            if (activeUrlHolder[0] == failedUrl) {
+                activeUrlHolder[0] = fresh.streamUrl
+            }
+        }
+        synchronized(fallbackCandidates) {
+            fresh.fallbackUrls.forEach { candidate ->
+                val excluded = synchronized(excludedUrls) { candidate in excludedUrls }
+                if (candidate.isNotBlank() && !excluded && candidate != activeUrlHolder[0]) {
+                    fallbackCandidates.add(candidate)
+                }
+            }
+        }
     }
 
     private fun coroutineContextActive(): Boolean = !Thread.currentThread().isInterrupted

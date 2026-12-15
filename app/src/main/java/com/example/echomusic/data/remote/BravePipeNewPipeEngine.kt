@@ -365,8 +365,10 @@ class BravePipeNewPipeEngine @Inject constructor(
             val info = SearchInfo.getInfo(bandcampService, qh)
             info.relatedItems.filterIsInstance<StreamInfoItem>().mapNotNull { item ->
                 val url = item.url?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                val encodedBc = java.util.Base64.getUrlEncoder().withoutPadding()
+                    .encodeToString(url.toByteArray(Charsets.UTF_8))
                 val song = Song(
-                    id = "bc_${url.hashCode().toUInt()}",
+                    id = "bc_$encodedBc",
                     title = item.name.ifBlank { "Untitled Track" },
                     artist = item.uploaderName?.takeIf { it.isNotBlank() } ?: "Bandcamp Artist",
                     album = "",

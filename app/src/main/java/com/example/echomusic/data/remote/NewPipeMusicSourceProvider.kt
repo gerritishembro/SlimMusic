@@ -238,7 +238,7 @@ class NewPipeMusicSourceProvider @Inject constructor(
             }
 
             if (!requireVideoOnly && videoId.startsWith(BANDCAMP_PREFIX)) {
-                val bcUrl = bandcampUrlMap[videoId]
+                val bcUrl = decodeBandcampUrl(videoId)
                 if (bcUrl != null) {
                     bravePipeEngine.resolveBandcampUrl(bcUrl, quality, excludeUrls)
                         ?.let { return@runCatching it }
@@ -267,9 +267,18 @@ class NewPipeMusicSourceProvider @Inject constructor(
             // Never substitute another song when this track cannot be resolved: if the real
             // stream is unavailable, report a clear error instead of silently playing a different
             // (random) track. Same-track backup mirrors are handled inside resolveYouTubeStream.
+            val isYouTubeVideo = !videoId.startsWith(AudiusApiService.AUDIUS_TRACK_PREFIX) &&
+                !videoId.startsWith(SOUNDCLOUD_PREFIX) &&
+                !videoId.startsWith(BANDCAMP_PREFIX)
             error(
-                if (requireVideoOnly) "No playable video stream available for video $videoId"
-                else "No playable audio stream available for track $videoId"
+                if (isYouTubeVideo) {
+                    if (requireVideoOnly) "No playable video stream available for this video."
+                    else describeYouTubeFailure(youTubeFallbackExtractor.lastFailureReason(videoId))
+                } else if (requireVideoOnly) {
+                    "No playable video stream available for video $videoId"
+                } else {
+                    "No playable audio stream available for track $videoId"
+                }
             )
         }.onFailure {
             if (it is CancellationException) throw it
@@ -576,7 +585,7 @@ class NewPipeMusicSourceProvider @Inject constructor(
                     }
                 }
                 if (videoId.startsWith(BANDCAMP_PREFIX)) {
-                    val bcUrl = bandcampUrlMap[videoId]
+                    val bcUrl = decodeBandcampUrl(videoId)
                     if (bcUrl != null) {
                         val info = StreamInfo.getInfo(bravePipeEngine.bandcampService, bcUrl)
                         val q = listOfNotNull(info.uploaderName, info.name).firstOrNull { it.isNotBlank() }
@@ -869,6 +878,35 @@ class NewPipeMusicSourceProvider @Inject constructor(
         val id = "$SOUNDCLOUD_PREFIX$encoded"
         soundCloudUrlMap[id] = url
         return id
+    }
+
+    internal fun decodeBandcampUrl(songId: String): String? {
+        bandcampUrlMap[songId]?.let { return it }
+        if (!songId.startsWith(BANDCAMP_PREFIX)) return null
+        val payload = songId.removePrefix(BANDCAMP_PREFIX)
+        return runCatching {
+            String(Base64.getUrlDecoder().decode(payload), Charsets.UTF_8)
+        }.getOrNull()?.takeIf { it.startsWith("http") }
+    }
+
+    private fun describeYouTubeFailure(reason: String?): String {
+        val lower = reason.orEmpty().lowercase()
+        return when {
+            lower.contains("not a bot") || (lower.contains("sign in") && lower.contains("confirm")) ->
+                "YouTube blocked this track with a sign-in check. Try again later or pick another track."
+            lower.contains("age") ->
+                "This track is age-restricted and cannot be played."
+            lower.contains("private") ->
+                "This track is private and cannot be played."
+            lower.contains("region") || lower.contains("country") ->
+                "This track is not available in your region."
+            lower.contains("not available") || lower.contains("unavailable") ->
+                "This track is not available on YouTube."
+            reason.isNullOrBlank() ->
+                "No playable audio stream available for this track."
+            else ->
+                "This track cannot be played: $reason"
+        }
     }
 
     internal fun decodeSoundCloudUrl(songId: String): String? {

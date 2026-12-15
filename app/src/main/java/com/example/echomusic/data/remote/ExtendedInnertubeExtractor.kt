@@ -50,6 +50,20 @@ class ExtendedInnertubeExtractor @Inject constructor(
     @Volatile
     private var stsFetchedAtMs: Long = 0L
 
+    private val failureReasons = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, String>>()
+
+    private fun recordFailure(videoId: String, reason: String) {
+        if (reason.isBlank()) return
+        if (failureReasons.size > 256) failureReasons.clear()
+        failureReasons[videoId] = System.currentTimeMillis() to reason
+    }
+
+    fun lastFailureReason(videoId: String): String? {
+        val entry = failureReasons[videoId] ?: return null
+        if (System.currentTimeMillis() - entry.first > FAILURE_REASON_TTL_MS) return null
+        return entry.second
+    }
+
     fun invalidateVisitorData() {
         cachedVisitorData = null
         visitorDataFetchedAtMs = 0L
@@ -273,6 +287,7 @@ class ExtendedInnertubeExtractor @Inject constructor(
                         TAG,
                         "eXtended InnerTube ${profile.clientName} status=$status reason=${parsed.playabilityStatus.reason} for $videoId"
                     )
+                    recordFailure(videoId, parsed.playabilityStatus?.reason ?: status)
                     return@use null
                 }
                 val data = parsed.streamingData ?: return@use null
@@ -690,6 +705,7 @@ class ExtendedInnertubeExtractor @Inject constructor(
         private const val TAG = "ExtendedInnertube"
         private const val VISITOR_DATA_TTL_MS = 30L * 60L * 1000L
         private const val STS_TTL_MS = 6L * 60L * 60L * 1000L
+        private const val FAILURE_REASON_TTL_MS = 5L * 60L * 1000L
 
         private val DIRECT_NATIVE_CLIENTS = listOf(
             InnertubeClientProfile(

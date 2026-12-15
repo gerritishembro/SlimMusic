@@ -290,6 +290,7 @@ private fun SlimMusicShell(
     val compactRows by mainViewModel.compactRows.collectAsStateWithLifecycle()
     val autoPlayVideo by mainViewModel.autoPlayVideo.collectAsStateWithLifecycle()
     val hapticsEnabled by mainViewModel.hapticsEnabled.collectAsStateWithLifecycle()
+    val liquidGlass by mainViewModel.liquidGlass.collectAsStateWithLifecycle()
     val dynamicPalette by mainViewModel.dynamicPalette.collectAsStateWithLifecycle()
     val syncError by mainViewModel.syncError.collectAsStateWithLifecycle()
 
@@ -365,7 +366,8 @@ private fun SlimMusicShell(
         ambientGlowIntensity = ambientGlowIntensity,
         slimLineAccents = slimLineAccents,
         compactRows = compactRows,
-        hapticsEnabled = hapticsEnabled
+        hapticsEnabled = hapticsEnabled,
+        liquidGlass = liquidGlass
     ) {
         val haptics = rememberAppHaptics()
         val slimTheme = LocalSlimTheme.current

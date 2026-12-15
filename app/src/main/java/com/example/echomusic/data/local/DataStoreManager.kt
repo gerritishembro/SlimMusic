@@ -42,6 +42,7 @@ class DataStoreManager @Inject constructor(
         val STREAM_ENGINE = stringPreferencesKey("stream_engine")
         val CROSS_SOURCE_FALLBACK = booleanPreferencesKey("cross_source_fallback")
         val PREVENT_KILLING = booleanPreferencesKey("prevent_killing")
+        val LIQUID_GLASS = booleanPreferencesKey("liquid_glass")
     }
 
     val audioQuality: Flow<AudioQuality> = context.echoDataStore.data.map { prefs ->
@@ -110,6 +111,10 @@ class DataStoreManager @Inject constructor(
 
     val preventKilling: Flow<Boolean> = context.echoDataStore.data.map { prefs ->
         prefs[Keys.PREVENT_KILLING] ?: true
+    }
+
+    val liquidGlass: Flow<Boolean> = context.echoDataStore.data.map { prefs ->
+        prefs[Keys.LIQUID_GLASS] ?: false
     }
 
     suspend fun setAudioQuality(quality: AudioQuality) {
@@ -181,5 +186,9 @@ class DataStoreManager @Inject constructor(
 
     suspend fun setPreventKilling(enabled: Boolean) {
         context.echoDataStore.edit { it[Keys.PREVENT_KILLING] = enabled }
+    }
+
+    suspend fun setLiquidGlass(enabled: Boolean) {
+        context.echoDataStore.edit { it[Keys.LIQUID_GLASS] = enabled }
     }
 }

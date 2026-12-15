@@ -59,6 +59,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.echomusic.domain.model.Song
 import com.example.echomusic.ui.theme.HairlineBorder
+import com.example.echomusic.ui.theme.LocalSlimTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -78,10 +79,17 @@ fun QueueSheet(
     var playlistName by remember { mutableStateOf("") }
     val rowHeightPx = with(LocalDensity.current) { 60.dp.toPx() }
 
+    val glassEnabled = LocalSlimTheme.current.liquidGlass
+    val sheetContainer = if (glassEnabled) {
+        MaterialTheme.colorScheme.surface.copy(alpha = 0.82f)
+    } else {
+        MaterialTheme.colorScheme.surface
+    }
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface,
+        containerColor = sheetContainer,
         contentColor = MaterialTheme.colorScheme.onSurface,
         tonalElevation = 0.dp
     ) {

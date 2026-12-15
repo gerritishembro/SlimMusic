@@ -65,6 +65,9 @@ class MainViewModel @Inject constructor(
     val hapticsEnabled: StateFlow<Boolean> = dataStoreManager.hapticsEnabled
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), true)
 
+    val liquidGlass: StateFlow<Boolean> = dataStoreManager.liquidGlass
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), false)
+
     private val _dynamicPalette = MutableStateFlow<SongThemePalette?>(null)
     val dynamicPalette: StateFlow<SongThemePalette?> = _dynamicPalette.asStateFlow()
 
