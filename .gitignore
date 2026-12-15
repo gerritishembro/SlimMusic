@@ -15,6 +15,5 @@
 .cxx
 local.properties
 .env
-debug.keystore
 .android-preview/
 *-debug.log
