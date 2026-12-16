@@ -3,11 +3,18 @@ package com.example.echomusic.ui.components
 import android.os.Build
 import android.view.HapticFeedbackConstants
 import android.view.View
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -271,12 +278,25 @@ fun SlimPlayPauseButton(
             },
         contentAlignment = Alignment.Center
     ) {
-        Icon(
-            imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-            contentDescription = if (isPlaying) "Pause" else "Play",
-            tint = contentColor,
-            modifier = Modifier.size(iconSize)
-        )
+        AnimatedContent(
+            targetState = isPlaying,
+            transitionSpec = {
+                (fadeIn(tween(130)) + scaleIn(
+                    initialScale = 0.7f,
+                    animationSpec = spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMedium)
+                )) togetherWith (
+                    fadeOut(tween(100)) + scaleOut(targetScale = 0.7f, animationSpec = tween(100))
+                )
+            },
+            label = "play_pause_morph"
+        ) { playing ->
+            Icon(
+                imageVector = if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                contentDescription = if (playing) "Pause" else "Play",
+                tint = contentColor,
+                modifier = Modifier.size(iconSize)
+            )
+        }
     }
 }
 

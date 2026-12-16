@@ -5,6 +5,10 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -67,6 +71,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -88,7 +93,12 @@ import com.example.echomusic.ui.components.rememberAppHaptics
 import com.example.echomusic.ui.components.rememberLazyLoadedCount
 import com.example.echomusic.ui.components.rememberScrollTickHaptics
 import com.example.echomusic.ui.components.tactileClickable
+import com.example.echomusic.ui.theme.GlassDropdownMenu
 import com.example.echomusic.ui.theme.HairlineBorder
+import com.example.echomusic.ui.theme.LocalSlimTheme
+import com.example.echomusic.ui.theme.glassDialogColor
+import com.example.echomusic.ui.theme.liquidGlass
+import com.example.echomusic.ui.theme.scrollMotionBlur
 import com.example.echomusic.ui.viewmodel.PlaylistDetailViewModel
 import com.example.echomusic.ui.viewmodel.RemoteCollectionViewModel
 import kotlinx.coroutines.Dispatchers
@@ -185,39 +195,50 @@ fun PlaylistDetailScreen(
                 .fillMaxSize()
                 .testTag("playlist_detail_screen")
         ) {
-            TopAppBar(
-                title = {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                HapticIconButton(
+                    onClick = onBack,
+                    contentColor = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.minimumInteractiveComponentSize()
+                ) {
+                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
+                }
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        playlist?.name ?: "Playlist",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onBackground
+                        text = "Playlist",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
                     )
-                },
-                navigationIcon = {
+                    Text(
+                        text = playlist?.name ?: "Playlist",
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Box {
                     HapticIconButton(
-                        onClick = onBack,
+                        onClick = { overflowMenuExpanded = true },
                         contentColor = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.minimumInteractiveComponentSize()
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("playlist_overflow_menu_button")
                     ) {
-                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.Outlined.MoreVert, contentDescription = "More options")
                     }
-                },
-                actions = {
-                    Box {
-                        HapticIconButton(
-                            onClick = { overflowMenuExpanded = true },
-                            contentColor = MaterialTheme.colorScheme.onBackground,
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .testTag("playlist_overflow_menu_button")
-                        ) {
-                            Icon(Icons.Outlined.MoreVert, contentDescription = "More options")
-                        }
-                        DropdownMenu(
-                            expanded = overflowMenuExpanded,
-                            onDismissRequest = { overflowMenuExpanded = false },
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-                        ) {
+                    GlassDropdownMenu(
+                        expanded = overflowMenuExpanded,
+                        onDismissRequest = { overflowMenuExpanded = false }
+                    ) {
                             if (streamSongs.isNotEmpty()) {
                                 when {
                                     allDownloaded -> {
@@ -344,50 +365,69 @@ fun PlaylistDetailScreen(
                             )
                         }
                     }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                    titleContentColor = MaterialTheme.colorScheme.onBackground
-                )
-            )
-            HairlineDivider()
+                }
 
             LazyColumn(
                 state = listState,
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = bottomPadding + 16.dp)
+                modifier = Modifier
+                    .fillMaxSize()
+                    .scrollMotionBlur(listState),
+                contentPadding = PaddingValues(top = 4.dp, bottom = bottomPadding + 24.dp)
             ) {
-                item {
+                item(key = "playlist_header", contentType = "playlist_header") {
+                    val glass = LocalSlimTheme.current.liquidGlass
+                    val glassProgress by animateFloatAsState(
+                        targetValue = if (glass) 1f else 0f,
+                        animationSpec = spring<Float>(dampingRatio = 0.82f, stiffness = Spring.StiffnessLow),
+                        label = "playlist_hero_glass"
+                    )
+                    val baseColor by animateColorAsState(
+                        targetValue = if (glass) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerLow,
+                        animationSpec = spring<Color>(dampingRatio = 0.82f, stiffness = Spring.StiffnessLow),
+                        label = "playlist_hero_base"
+                    )
+                    val heroShape = RoundedCornerShape(28.dp)
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 16.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(16.dp))
-                                .tactileClickable { showCoverDialog = true }
-                                .testTag("playlist_cover_touch")
-                        ) {
-                            ArtworkImage(
-                                artworkUrl = playlist?.artworkUrl ?: songs.firstOrNull()?.artworkUrl,
-                                contentDescription = "Playlist artwork",
-                                modifier = Modifier.size(152.dp),
-                                shape = RoundedCornerShape(16.dp),
-                                highRes = true
+                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                            .liquidGlass(
+                                shape = heroShape,
+                                accent = MaterialTheme.colorScheme.primary,
+                                enabled = true,
+                                glow = 12.dp,
+                                progress = { glassProgress }
                             )
+                            .clip(heroShape)
+                            .background(baseColor)
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
                             Box(
                                 modifier = Modifier
-                                    .align(Alignment.BottomEnd)
-                                    .padding(8.dp)
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(Color.Black.copy(alpha = 0.72f))
-                                    .padding(horizontal = 7.dp, vertical = 4.dp)
+                                    .clip(RoundedCornerShape(20.dp))
+                                    .tactileClickable { showCoverDialog = true }
+                                    .testTag("playlist_cover_touch")
                             ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ArtworkImage(
+                                    artworkUrl = playlist?.artworkUrl ?: songs.firstOrNull()?.artworkUrl,
+                                    contentDescription = "Playlist artwork",
+                                    modifier = Modifier.size(96.dp),
+                                    shape = RoundedCornerShape(20.dp),
+                                    highRes = true
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.BottomEnd)
+                                        .padding(6.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(Color.Black.copy(alpha = 0.72f))
+                                        .padding(horizontal = 6.dp, vertical = 3.dp)
                                 ) {
                                     Icon(
                                         Icons.Outlined.Edit,
@@ -395,37 +435,43 @@ fun PlaylistDetailScreen(
                                         tint = Color.White,
                                         modifier = Modifier.size(12.dp)
                                     )
-                                    Text(
-                                        "Cover",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = Color.White
-                                    )
                                 }
                             }
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    text = playlist?.name ?: "Playlist",
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = buildString {
+                                        append("${songs.size} tracks")
+                                        if (streamSongs.isNotEmpty() && pendingDownloadCount > 0) {
+                                            append(" · $pendingDownloadCount to download")
+                                        }
+                                    },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
-                        Spacer(Modifier.height(12.dp))
-                        Text(
-                            text = playlist?.name ?: "Playlist",
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = MaterialTheme.colorScheme.onBackground
-                        )
-                        Text(
-                            text = "${songs.size} tracks",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(Modifier.height(14.dp))
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             FlatSolidButton(
                                 onClick = { if (songs.isNotEmpty()) onPlayAll(songs, 0) },
                                 enabled = songs.isNotEmpty(),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(44.dp)
+                                    .height(46.dp)
                             ) {
                                 Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(6.dp))
@@ -440,19 +486,21 @@ fun PlaylistDetailScreen(
                                 enabled = songs.isNotEmpty(),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(44.dp)
+                                    .height(46.dp)
                             ) {
                                 Icon(Icons.Outlined.Shuffle, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(6.dp))
                                 Text("Shuffle")
                             }
                         }
-                        if (streamSongs.isNotEmpty() &&
-                            hasActivePlaylistWork &&
-                            batchSummary != null &&
-                            batchSummary!!.hasWorkRemaining
-                        ) {
-                            Spacer(Modifier.height(10.dp))
+                    }
+                    if (streamSongs.isNotEmpty() &&
+                        hasActivePlaylistWork &&
+                        batchSummary != null &&
+                        batchSummary!!.hasWorkRemaining
+                    ) {
+                        Spacer(Modifier.height(10.dp))
+                        Box(modifier = Modifier.padding(horizontal = 16.dp)) {
                             BatchDownloadProgressCard(
                                 summary = batchSummary!!,
                                 onPauseAll = viewModel::pauseAllDownloads,
@@ -460,12 +508,14 @@ fun PlaylistDetailScreen(
                                 onCancelAll = viewModel::cancelAllDownloads
                             )
                         }
-                        Spacer(Modifier.height(10.dp))
-                        HairlineDivider()
                     }
                 }
 
-                items(visibleSongs, key = { it.id }) { song ->
+                items(
+                    items = visibleSongs,
+                    key = { it.id },
+                    contentType = { "playlist_song" }
+                ) { song ->
                     SongListItem(
                         song = song,
                         isCurrent = song.id == currentSongId,
@@ -479,7 +529,9 @@ fun PlaylistDetailScreen(
                         onToggleLike = { onToggleLike(song) },
                         onToggleDownload = { onToggleDownload(song) },
                         onRemoveFromPlaylist = { viewModel.removeSong(song.id) },
-                        modifier = Modifier.padding(horizontal = 4.dp)
+                        modifier = Modifier
+                            .animateItem()
+                            .padding(horizontal = 16.dp)
                     )
                 }
                 if (loadedSongCount < songs.size) {
@@ -505,7 +557,7 @@ fun PlaylistDetailScreen(
     if (showRenameDialog) {
         AlertDialog(
             onDismissRequest = { showRenameDialog = false },
-            containerColor = MaterialTheme.colorScheme.surface,
+            containerColor = glassDialogColor(),
             titleContentColor = MaterialTheme.colorScheme.onSurface,
             textContentColor = MaterialTheme.colorScheme.onSurface,
             title = { Text("Rename playlist") },
@@ -552,7 +604,7 @@ fun PlaylistDetailScreen(
         }
         AlertDialog(
             onDismissRequest = { showCoverDialog = false },
-            containerColor = MaterialTheme.colorScheme.surface,
+            containerColor = glassDialogColor(),
             titleContentColor = MaterialTheme.colorScheme.onSurface,
             textContentColor = MaterialTheme.colorScheme.onSurface,
             title = { Text("Change Playlist Cover") },
@@ -616,7 +668,11 @@ fun PlaylistDetailScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            items(tracksWithArt, key = { "art_${it.id}" }) { track ->
+                            items(
+                                items = tracksWithArt,
+                                key = { "art_${it.id}" },
+                                contentType = { "cover_art" }
+                            ) { track ->
                                 val isSelected = coverUrlInput == track.artworkUrl
                                 Box(
                                     modifier = Modifier
@@ -677,7 +733,7 @@ fun PlaylistDetailScreen(
     if (showDeleteDialog) {
         AlertDialog(
             onDismissRequest = { showDeleteDialog = false },
-            containerColor = MaterialTheme.colorScheme.surface,
+            containerColor = glassDialogColor(),
             titleContentColor = MaterialTheme.colorScheme.error,
             textContentColor = MaterialTheme.colorScheme.onSurface,
             title = { Text("Delete playlist?", color = MaterialTheme.colorScheme.error) },
@@ -775,10 +831,9 @@ fun RemoteCollectionScreen(
                             ) {
                                 Icon(Icons.Outlined.MoreVert, contentDescription = "More options")
                             }
-                            DropdownMenu(
+                            GlassDropdownMenu(
                                 expanded = overflowExpanded,
-                                onDismissRequest = { overflowExpanded = false },
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                                onDismissRequest = { overflowExpanded = false }
                             ) {
                                 if (loadedStreamTracks.isNotEmpty()) {
                                     when {
@@ -912,11 +967,13 @@ fun RemoteCollectionScreen(
 
                     LazyColumn(
                         state = listState,
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .scrollMotionBlur(listState),
                         contentPadding = PaddingValues(bottom = bottomPadding + 16.dp)
                     ) {
                         if (songs.isNotEmpty()) {
-                            item {
+                            item(key = "remote_header", contentType = "remote_header") {
                                 Column(modifier = Modifier.fillMaxWidth()) {
                                     Row(
                                         modifier = Modifier
@@ -968,7 +1025,11 @@ fun RemoteCollectionScreen(
                             }
                         }
 
-                        items(visibleLoadedSongs, key = { it.id }) { song ->
+                        items(
+                            items = visibleLoadedSongs,
+                            key = { it.id },
+                            contentType = { "remote_song" }
+                        ) { song ->
                             SongListItem(
                                 song = song,
                                 isCurrent = song.id == currentSongId,
@@ -981,7 +1042,9 @@ fun RemoteCollectionScreen(
                                 onAddToPlaylist = { onAddToPlaylist(song) },
                                 onToggleLike = { onToggleLike(song) },
                                 onToggleDownload = { onToggleDownload(song) },
-                                modifier = Modifier.padding(horizontal = 4.dp)
+                                modifier = Modifier
+                                    .animateItem()
+                                    .padding(horizontal = 4.dp)
                             )
                         }
                         if (loadedCount < songs.size) {

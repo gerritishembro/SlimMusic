@@ -68,6 +68,9 @@ class MainViewModel @Inject constructor(
     val liquidGlass: StateFlow<Boolean> = dataStoreManager.liquidGlass
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), false)
 
+    val scrollMotionBlur: StateFlow<Boolean> = dataStoreManager.scrollMotionBlur
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), true)
+
     private val _dynamicPalette = MutableStateFlow<SongThemePalette?>(null)
     val dynamicPalette: StateFlow<SongThemePalette?> = _dynamicPalette.asStateFlow()
 

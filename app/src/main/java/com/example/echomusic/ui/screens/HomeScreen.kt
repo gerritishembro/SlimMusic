@@ -52,6 +52,7 @@ import com.example.echomusic.ui.components.SlimPlayPauseButton
 import com.example.echomusic.ui.components.formatDurationMs
 import com.example.echomusic.ui.components.rememberScrollTickHaptics
 import com.example.echomusic.ui.components.tactileClickable
+import com.example.echomusic.ui.theme.scrollMotionBlur
 import com.example.echomusic.ui.viewmodel.HomeViewModel
 
 @Composable
@@ -92,6 +93,7 @@ fun HomeScreen(
             modifier = Modifier
                 .widthIn(max = 720.dp)
                 .fillMaxSize()
+                .scrollMotionBlur(listState)
                 .testTag("home_screen"),
             contentPadding = PaddingValues(top = 8.dp, bottom = bottomPadding + 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -108,11 +110,16 @@ fun HomeScreen(
                 }
 
                 val recentRows = recentHistory.filterNot { it.isVideo }.take(4).chunked(2)
-                items(recentRows.size, key = { idx -> "recent_row_$idx" }) { rowIdx ->
+                items(
+                    count = recentRows.size,
+                    key = { idx -> "recent_row_$idx" },
+                    contentType = { "recent_row" }
+                ) { rowIdx ->
                     val pair = recentRows[rowIdx]
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .animateItem()
                             .padding(horizontal = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
@@ -228,7 +235,11 @@ fun HomeScreen(
                     }
 
                     // Stitch Suggested Audio Track Rows (20dp surfaceContainerLow cards, borderless)
-                    items(suggestedTracks, key = { "suggested_${it.id}" }) { song ->
+                    items(
+                        items = suggestedTracks,
+                        key = { "suggested_${it.id}" },
+                        contentType = { "suggested_song" }
+                    ) { song ->
                         val isCurrent = song.id == currentSongId
                         StitchSuggestedSongRow(
                             song = song,
@@ -240,7 +251,9 @@ fun HomeScreen(
                                 if (isCurrent) onTogglePlayPause()
                                 else onPlaySingleSong(song)
                             },
-                            modifier = Modifier.padding(horizontal = 16.dp)
+                            modifier = Modifier
+                                .animateItem()
+                                .padding(horizontal = 16.dp)
                         )
                     }
                 }

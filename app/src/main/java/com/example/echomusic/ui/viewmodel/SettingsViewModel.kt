@@ -83,6 +83,9 @@ class SettingsViewModel @Inject constructor(
     val liquidGlass: StateFlow<Boolean> = dataStoreManager.liquidGlass
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), false)
 
+    val scrollMotionBlur: StateFlow<Boolean> = dataStoreManager.scrollMotionBlur
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), true)
+
     val sleepTimerRemainingMs: StateFlow<Long?> = playerConnection.sleepTimerRemainingMs
     val audioSessionId: StateFlow<Int> = playerConnection.audioSessionId
 
@@ -247,6 +250,10 @@ class SettingsViewModel @Inject constructor(
 
     fun setLiquidGlass(enabled: Boolean) {
         viewModelScope.launch { dataStoreManager.setLiquidGlass(enabled) }
+    }
+
+    fun setScrollMotionBlur(enabled: Boolean) {
+        viewModelScope.launch { dataStoreManager.setScrollMotionBlur(enabled) }
     }
 
     fun clearCache() {

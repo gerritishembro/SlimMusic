@@ -8,6 +8,9 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -45,6 +48,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -120,8 +124,10 @@ import com.example.echomusic.domain.model.Song
 import com.example.echomusic.domain.model.SourceType
 import com.example.echomusic.domain.model.UiState
 import com.example.echomusic.ui.theme.CadenceMotion
+import com.example.echomusic.ui.theme.GlassDropdownMenu
 import com.example.echomusic.ui.theme.HairlineBorder
 import com.example.echomusic.ui.theme.LocalSlimTheme
+import com.example.echomusic.ui.theme.scrollMotionBlur
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlin.math.PI
@@ -133,9 +139,11 @@ private enum class PlayerStageMode(val label: String) {
     FLOW("Flow")
 }
 
-@kotlin.OptIn(ExperimentalFoundationApi::class)
+@kotlin.OptIn(ExperimentalFoundationApi::class, ExperimentalSharedTransitionApi::class)
 @Composable
 fun FullPlayerSheet(
+    sharedTransitionScope: SharedTransitionScope? = null,
+    animatedVisibilityScope: AnimatedVisibilityScope? = null,
     song: Song,
     isPlaying: Boolean,
     isAudioActivelyPlaying: Boolean = isPlaying,
@@ -175,6 +183,15 @@ fun FullPlayerSheet(
     BackHandler {
         if (showLyrics) onToggleLyrics(false) else onCollapse()
     }
+
+    val sharedArtModifier = if (sharedTransitionScope != null && animatedVisibilityScope != null) {
+        with(sharedTransitionScope) {
+            Modifier.sharedBounds(
+                sharedContentState = rememberSharedContentState(key = "player_art"),
+                animatedVisibilityScope = animatedVisibilityScope
+            )
+        }
+    } else Modifier
 
     val context = LocalContext.current
     val haptics = rememberAppHaptics()
@@ -368,10 +385,9 @@ fun FullPlayerSheet(
                             modifier = Modifier.testTag("player_overflow_button")
                         )
 
-                        DropdownMenu(
+                        GlassDropdownMenu(
                             expanded = overflowExpanded,
-                            onDismissRequest = { overflowExpanded = false },
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                            onDismissRequest = { overflowExpanded = false }
                         ) {
                             DropdownMenuItem(
                                 text = { Text("Ben Dance Stage", color = MaterialTheme.colorScheme.onSurface) },
@@ -446,10 +462,9 @@ fun FullPlayerSheet(
                             )
                         }
 
-                        DropdownMenu(
+                        GlassDropdownMenu(
                             expanded = sleepMenuExpanded,
-                            onDismissRequest = { sleepMenuExpanded = false },
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                            onDismissRequest = { sleepMenuExpanded = false }
                         ) {
                             val timerActive = sleepTimerRemainingMs != null
                             listOf(0 to "Off", 15 to "15 min", 30 to "30 min", 45 to "45 min", 60 to "60 min").forEach { (mins, label) ->
@@ -593,6 +608,7 @@ fun FullPlayerSheet(
                                             else Modifier.fillMaxWidth(coverFraction)
                                         )
                                         .aspectRatio(1f, matchHeightConstraintsFirst = isLandscapeSplit)
+                                        .then(sharedArtModifier)
                                         .pointerInput(song.id) {
                                             detectHorizontalDragGestures(
                                                 onDragStart = { swipeDragTotal = 0f },
@@ -1273,6 +1289,7 @@ private fun FlowRadioStage(
     onOpenLyrics: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val flowListState = rememberLazyListState()
     Column(
         modifier = modifier.padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -1323,15 +1340,23 @@ private fun FlowRadioStage(
             }
         } else {
             LazyColumn(
-                modifier = Modifier.fillMaxSize(),
+                state = flowListState,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .scrollMotionBlur(flowListState),
                 contentPadding = PaddingValues(vertical = 2.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                itemsIndexed(queue, key = { idx, item -> "${idx}_${item.id}" }) { idx, item ->
+                itemsIndexed(
+                    items = queue,
+                    key = { idx, item -> "${idx}_${item.id}" },
+                    contentType = { _, _ -> "flow_queue_item" }
+                ) { idx, item ->
                     val isCurrent = idx == currentIndex
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .animateItem()
                             .clip(RoundedCornerShape(14.dp))
                             .background(
                                 if (isCurrent) MaterialTheme.colorScheme.secondaryContainer

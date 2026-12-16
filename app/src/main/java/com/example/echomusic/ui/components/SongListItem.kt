@@ -49,6 +49,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.echomusic.domain.model.Song
 import com.example.echomusic.domain.model.SourceType
+import com.example.echomusic.ui.theme.GlassDropdownMenu
 import com.example.echomusic.ui.theme.HairlineBorder
 import com.example.echomusic.ui.theme.LocalSlimTheme
 import kotlinx.coroutines.delay
@@ -278,10 +279,9 @@ fun SongListItem(
                     )
                 }
 
-                DropdownMenu(
+                GlassDropdownMenu(
                     expanded = menuExpanded,
-                    onDismissRequest = { menuExpanded = false },
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                    onDismissRequest = { menuExpanded = false }
                 ) {
                     DropdownMenuItem(
                         text = { Text("Play next", color = MaterialTheme.colorScheme.onSurface) },

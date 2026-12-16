@@ -18,8 +18,8 @@ android {
     applicationId = "com.aistudio.echomusic.kxvrpm"
     minSdk = 26
     targetSdk = 36
-    versionCode = 102
-    versionName = "1.0.2"
+    versionCode = 103
+    versionName = "1.0.3"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -76,6 +76,15 @@ android {
     includeInApk = false
     includeInBundle = true
   }
+}
+
+// Compose compiler metrics are off by default. Pass -PcomposeMetrics=true to write them to
+// app/build/compose_compiler for finding unstable or unskippable composables.
+composeCompiler {
+    if (providers.gradleProperty("composeMetrics").orNull == "true") {
+        reportsDestination = layout.buildDirectory.dir("compose_compiler")
+        metricsDestination = layout.buildDirectory.dir("compose_compiler")
+    }
 }
 
 // Configure the Secrets Gradle Plugin to use .env and .env.example files

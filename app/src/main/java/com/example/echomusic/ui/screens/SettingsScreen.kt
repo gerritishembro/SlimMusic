@@ -7,6 +7,10 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
@@ -79,8 +83,12 @@ import com.example.echomusic.ui.components.StitchSwitch
 import com.example.echomusic.ui.components.rememberAppHaptics
 import com.example.echomusic.ui.components.rememberScrollTickHaptics
 import com.example.echomusic.ui.components.tactileClickable
+import com.example.echomusic.ui.theme.GlassDropdownMenu
 import com.example.echomusic.ui.theme.HairlineBorder
+import com.example.echomusic.ui.theme.LocalSlimTheme
+import com.example.echomusic.ui.theme.glassDialogColor
 import com.example.echomusic.ui.theme.liquidGlass
+import com.example.echomusic.ui.theme.scrollMotionBlur
 import com.example.echomusic.ui.viewmodel.SettingsViewModel
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
@@ -119,6 +127,7 @@ fun SettingsScreen(
     val crossSourceFallback by viewModel.crossSourceFallback.collectAsStateWithLifecycle()
     val preventKilling by viewModel.preventKilling.collectAsStateWithLifecycle()
     val liquidGlass by viewModel.liquidGlass.collectAsStateWithLifecycle()
+    val scrollMotionBlur by viewModel.scrollMotionBlur.collectAsStateWithLifecycle()
     val cacheSizeBytes by viewModel.cacheSizeBytes.collectAsStateWithLifecycle()
     val isSyncingYouTube by viewModel.isSyncingYouTube.collectAsStateWithLifecycle()
     val isImportingPlaylist by viewModel.isImportingPlaylist.collectAsStateWithLifecycle()
@@ -212,6 +221,7 @@ fun SettingsScreen(
                 modifier = Modifier
                     .widthIn(max = 720.dp)
                     .fillMaxSize()
+                    .scrollMotionBlur(listState)
                     .testTag("settings_screen"),
                 contentPadding = PaddingValues(
                     start = 16.dp,
@@ -319,10 +329,9 @@ fun SettingsScreen(
                                 buttonLabel = "Change",
                                 onButtonClick = { engineMenuExpanded = true }
                             )
-                            DropdownMenu(
+                            GlassDropdownMenu(
                                 expanded = engineMenuExpanded,
-                                onDismissRequest = { engineMenuExpanded = false },
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                                onDismissRequest = { engineMenuExpanded = false }
                             ) {
                                 StreamEngine.entries.forEach { engine ->
                                     DropdownMenuItem(
@@ -365,10 +374,9 @@ fun SettingsScreen(
                                 buttonLabel = "Change",
                                 onButtonClick = { themeMenuExpanded = true }
                             )
-                            DropdownMenu(
+                            GlassDropdownMenu(
                                 expanded = themeMenuExpanded,
-                                onDismissRequest = { themeMenuExpanded = false },
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                                onDismissRequest = { themeMenuExpanded = false }
                             ) {
                                 ThemePreset.entries.forEach { preset ->
                                     DropdownMenuItem(
@@ -424,6 +432,17 @@ fun SettingsScreen(
                                 }
                             }
                         }
+
+                        SettingsSwitchRow(
+                            title = "Scroll motion blur",
+                            subtitle = "Subtle blur when lists scroll fast (Android 12+, off in battery saver)",
+                            checked = scrollMotionBlur,
+                            testTag = "scroll_motion_blur_switch",
+                            onToggle = {
+                                haptics.tick()
+                                viewModel.setScrollMotionBlur(it)
+                            }
+                        )
 
                         SettingsSwitchRow(
                             title = "Dynamic cover tinting",
@@ -689,7 +708,7 @@ fun SettingsScreen(
     if (showImportPlaylistDialog) {
         AlertDialog(
             onDismissRequest = { showImportPlaylistDialog = false },
-            containerColor = MaterialTheme.colorScheme.surface,
+            containerColor = glassDialogColor(),
             titleContentColor = MaterialTheme.colorScheme.onSurface,
             textContentColor = MaterialTheme.colorScheme.onSurface,
             title = { Text("Import Playlist Link") },
@@ -741,6 +760,20 @@ private fun SettingsGroup(
     title: String,
     content: @Composable () -> Unit
 ) {
+    val glass = LocalSlimTheme.current.liquidGlass
+    val glassFloatSpec = spring<Float>(dampingRatio = 0.82f, stiffness = Spring.StiffnessLow)
+    val glassColorSpec = spring<Color>(dampingRatio = 0.82f, stiffness = Spring.StiffnessLow)
+    val glassProgress by animateFloatAsState(
+        targetValue = if (glass) 1f else 0f,
+        animationSpec = glassFloatSpec,
+        label = "settings_group_glass"
+    )
+    val baseColor by animateColorAsState(
+        targetValue = if (glass) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerLow,
+        animationSpec = glassColorSpec,
+        label = "settings_group_base"
+    )
+    val shape = RoundedCornerShape(28.dp)
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(
             text = title,
@@ -750,8 +783,15 @@ private fun SettingsGroup(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(28.dp))
-                .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                .liquidGlass(
+                    shape = shape,
+                    accent = MaterialTheme.colorScheme.primary,
+                    enabled = true,
+                    glow = 12.dp,
+                    progress = { glassProgress }
+                )
+                .clip(shape)
+                .background(baseColor)
                 .padding(8.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {

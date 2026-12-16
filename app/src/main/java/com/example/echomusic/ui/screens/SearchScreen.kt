@@ -66,6 +66,8 @@ import com.example.echomusic.ui.components.formatDurationMs
 import com.example.echomusic.ui.components.rememberAppHaptics
 import com.example.echomusic.ui.components.rememberScrollTickHaptics
 import com.example.echomusic.ui.components.tactileClickable
+import com.example.echomusic.ui.theme.GlassDropdownMenu
+import com.example.echomusic.ui.theme.scrollMotionBlur
 import com.example.echomusic.ui.viewmodel.SearchViewModel
 
 private data class SlimCategoryTile(
@@ -192,7 +194,9 @@ fun SearchScreen(
 
                 LazyColumn(
                     state = browseListState,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .scrollMotionBlur(browseListState),
                     contentPadding = PaddingValues(
                         start = 16.dp,
                         end = 16.dp,
@@ -209,10 +213,16 @@ fun SearchScreen(
                         )
                     }
 
-                    items(categoryRows.size, key = { idx -> "cat_row_$idx" }) { rowIdx ->
+                    items(
+                        count = categoryRows.size,
+                        key = { idx -> "cat_row_$idx" },
+                        contentType = { "category_row" }
+                    ) { rowIdx ->
                         val pair = categoryRows[rowIdx]
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .animateItem(),
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             pair.forEach { cat ->
@@ -238,17 +248,23 @@ fun SearchScreen(
                             )
                         }
 
-                        items(quickResults, key = { "idle_quick_${it.id}" }) { song ->
-                            StitchSearchSongRow(
-                                song = song,
-                                isCurrent = song.id == currentSongId,
-                                onClick = { onPlaySingleSong(song) },
-                                onPlayNext = { onPlayNext(song) },
-                                onAddToQueue = { onAddToQueue(song) },
-                                onAddToPlaylist = { onAddToPlaylist(song) },
-                                onToggleLike = { onToggleLike(song) },
-                                onToggleDownload = { onToggleDownload(song) }
-                            )
+                        items(
+                            items = quickResults,
+                            key = { "idle_quick_${it.id}" },
+                            contentType = { "search_song" }
+                        ) { song ->
+                            Box(modifier = Modifier.animateItem()) {
+                                StitchSearchSongRow(
+                                    song = song,
+                                    isCurrent = song.id == currentSongId,
+                                    onClick = { onPlaySingleSong(song) },
+                                    onPlayNext = { onPlayNext(song) },
+                                    onAddToQueue = { onAddToQueue(song) },
+                                    onAddToPlaylist = { onAddToPlaylist(song) },
+                                    onToggleLike = { onToggleLike(song) },
+                                    onToggleDownload = { onToggleDownload(song) }
+                                )
+                            }
                         }
                     }
                 }
@@ -288,7 +304,9 @@ fun SearchScreen(
 
                         LazyColumn(
                             state = resultsListState,
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .scrollMotionBlur(resultsListState),
                             contentPadding = PaddingValues(
                                 start = 16.dp,
                                 end = 16.dp,
@@ -305,20 +323,26 @@ fun SearchScreen(
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
                                 }
-                                items(allTracks, key = { "search_song_${it.id}" }) { song ->
-                                    StitchSearchSongRow(
-                                        song = song,
-                                        isCurrent = song.id == currentSongId,
-                                        onClick = {
-                                            viewModel.submitSearch()
-                                            onPlaySingleSong(song)
-                                        },
-                                        onPlayNext = { onPlayNext(song) },
-                                        onAddToQueue = { onAddToQueue(song) },
-                                        onAddToPlaylist = { onAddToPlaylist(song) },
-                                        onToggleLike = { onToggleLike(song) },
-                                        onToggleDownload = { onToggleDownload(song) }
-                                    )
+                                items(
+                                    items = allTracks,
+                                    key = { "search_song_${it.id}" },
+                                    contentType = { "search_song" }
+                                ) { song ->
+                                    Box(modifier = Modifier.animateItem()) {
+                                        StitchSearchSongRow(
+                                            song = song,
+                                            isCurrent = song.id == currentSongId,
+                                            onClick = {
+                                                viewModel.submitSearch()
+                                                onPlaySingleSong(song)
+                                            },
+                                            onPlayNext = { onPlayNext(song) },
+                                            onAddToQueue = { onAddToQueue(song) },
+                                            onAddToPlaylist = { onAddToPlaylist(song) },
+                                            onToggleLike = { onToggleLike(song) },
+                                            onToggleDownload = { onToggleDownload(song) }
+                                        )
+                                    }
                                 }
                             }
 
@@ -331,8 +355,14 @@ fun SearchScreen(
                                         modifier = Modifier.padding(top = 6.dp)
                                     )
                                 }
-                                items(results.collections, key = { "col_${it.id}" }) { col ->
-                                    SearchCollectionRow(col = col, onClick = { onOpenCollection(col) })
+                                items(
+                                    items = results.collections,
+                                    key = { "col_${it.id}" },
+                                    contentType = { "search_collection" }
+                                ) { col ->
+                                    Box(modifier = Modifier.animateItem()) {
+                                        SearchCollectionRow(col = col, onClick = { onOpenCollection(col) })
+                                    }
                                 }
                             }
 
@@ -465,10 +495,9 @@ private fun StitchSearchSongRow(
             }
         }
 
-        DropdownMenu(
+        GlassDropdownMenu(
             expanded = menuExpanded,
-            onDismissRequest = { menuExpanded = false },
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+            onDismissRequest = { menuExpanded = false }
         ) {
             DropdownMenuItem(
                 text = { Text("Play Next", color = MaterialTheme.colorScheme.onSurface) },

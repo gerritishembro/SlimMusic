@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
@@ -60,6 +61,8 @@ import androidx.compose.ui.unit.dp
 import com.example.echomusic.domain.model.Song
 import com.example.echomusic.ui.theme.HairlineBorder
 import com.example.echomusic.ui.theme.LocalSlimTheme
+import com.example.echomusic.ui.theme.glassDialogColor
+import com.example.echomusic.ui.theme.scrollMotionBlur
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -74,6 +77,7 @@ fun QueueSheet(
     onDismiss: () -> Unit
 ) {
     val haptics = rememberAppHaptics()
+    val queueListState = rememberLazyListState()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var showSaveDialog by remember { mutableStateOf(false) }
     var playlistName by remember { mutableStateOf("") }
@@ -161,12 +165,15 @@ fun QueueSheet(
                 )
             } else {
                 LazyColumn(
+                    state = queueListState,
+                    modifier = Modifier.scrollMotionBlur(queueListState),
                     contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     itemsIndexed(
                         items = queue,
-                        key = { index, song -> "${index}_${song.id}" }
+                        key = { index, song -> "${index}_${song.id}" },
+                        contentType = { _, _ -> "queue_item" }
                     ) { index, song ->
                         val isActive = index == currentIndex
                         var draggedIdx by remember { mutableIntStateOf(index) }
@@ -184,7 +191,7 @@ fun QueueSheet(
                             }
                         )
 
-                        Column(modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.fillMaxWidth().animateItem()) {
                             SwipeToDismissBox(
                                 state = dismissState,
                                 enableDismissFromStartToEnd = false,
@@ -336,7 +343,7 @@ fun QueueSheet(
     if (showSaveDialog) {
         AlertDialog(
             onDismissRequest = { showSaveDialog = false },
-            containerColor = MaterialTheme.colorScheme.surface,
+            containerColor = glassDialogColor(),
             titleContentColor = MaterialTheme.colorScheme.onSurface,
             textContentColor = MaterialTheme.colorScheme.onSurface,
             title = { Text("Save queue as playlist") },

@@ -1,5 +1,13 @@
 package com.example.echomusic.ui.components
 
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
@@ -44,7 +52,7 @@ import com.example.echomusic.ui.theme.LocalSlimTheme
 import com.example.echomusic.ui.theme.liquidGlass
 import kotlinx.coroutines.flow.StateFlow
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalSharedTransitionApi::class)
 @Composable
 fun MiniPlayer(
     song: Song,
@@ -57,7 +65,9 @@ fun MiniPlayer(
     onSkipPrevious: () -> Unit,
     onOpenLyrics: () -> Unit = {},
     onExpand: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    sharedTransitionScope: SharedTransitionScope? = null,
+    animatedVisibilityScope: AnimatedVisibilityScope? = null
 ) {
     val haptics = rememberAppHaptics()
     val accent = MaterialTheme.colorScheme.primary
@@ -65,22 +75,55 @@ fun MiniPlayer(
     var horizontalDragTotal by remember { mutableFloatStateOf(0f) }
     var verticalDragTotal by remember { mutableFloatStateOf(0f) }
 
-    val cardShape = if (glassEnabled) RoundedCornerShape(26.dp) else RoundedCornerShape(20.dp)
-    val surfaceModifier = if (glassEnabled) {
-        Modifier.liquidGlass(shape = cardShape, accent = accent)
-    } else {
-        Modifier
-            .clip(cardShape)
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, cardShape)
-    }
-    val transportButtonColor = if (glassEnabled) {
-        Color.White.copy(alpha = 0.12f)
-    } else {
-        MaterialTheme.colorScheme.surfaceContainerHigh
-    }
+    val glassFloatSpring = spring<Float>(dampingRatio = 0.82f, stiffness = Spring.StiffnessLow)
+    val glassColorSpring = spring<Color>(dampingRatio = 0.82f, stiffness = Spring.StiffnessLow)
+    val glassProgress by animateFloatAsState(
+        targetValue = if (glassEnabled) 1f else 0f,
+        animationSpec = glassFloatSpring,
+        label = "liquid_glass_progress"
+    )
+    val cornerRadius by animateDpAsState(
+        targetValue = if (glassEnabled) 26.dp else 20.dp,
+        animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow),
+        label = "liquid_glass_corner"
+    )
+    val baseContainer by animateColorAsState(
+        targetValue = if (glassEnabled) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerLow,
+        animationSpec = glassColorSpring,
+        label = "mini_player_base"
+    )
+    val hairlineColor by animateColorAsState(
+        targetValue = if (glassEnabled) Color.Transparent else MaterialTheme.colorScheme.outlineVariant,
+        animationSpec = glassColorSpring,
+        label = "mini_player_hairline"
+    )
+    val transportButtonColor by animateColorAsState(
+        targetValue = if (glassEnabled) Color.White.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceContainerHigh,
+        animationSpec = glassColorSpring,
+        label = "mini_player_transport"
+    )
+    val cardShape = RoundedCornerShape(cornerRadius)
+    val surfaceModifier = Modifier
+        .liquidGlass(
+            shape = cardShape,
+            accent = accent,
+            enabled = true,
+            progress = { glassProgress }
+        )
+        .clip(cardShape)
+        .background(baseContainer)
+        .border(1.dp, hairlineColor, cardShape)
     val prevShape = RoundedCornerShape(topStart = 16.dp, bottomStart = 16.dp, topEnd = 8.dp, bottomEnd = 8.dp)
     val nextShape = RoundedCornerShape(topStart = 8.dp, bottomStart = 8.dp, topEnd = 16.dp, bottomEnd = 16.dp)
+
+    val sharedArtModifier = if (sharedTransitionScope != null && animatedVisibilityScope != null) {
+        with(sharedTransitionScope) {
+            Modifier.sharedBounds(
+                sharedContentState = rememberSharedContentState(key = "player_art"),
+                animatedVisibilityScope = animatedVisibilityScope
+            )
+        }
+    } else Modifier
 
     Row(
         modifier = modifier
@@ -124,7 +167,9 @@ fun MiniPlayer(
         ArtworkImage(
             artworkUrl = song.artworkUrl,
             contentDescription = "${song.title} album art",
-            modifier = Modifier.size(48.dp),
+            modifier = Modifier
+                .size(48.dp)
+                .then(sharedArtModifier),
             shape = RoundedCornerShape(8.dp),
             highRes = false
         )

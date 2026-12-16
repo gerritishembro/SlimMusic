@@ -44,6 +44,7 @@ import com.example.echomusic.data.local.DataStoreManager
 import com.example.echomusic.data.repository.MusicRepository
 import com.example.echomusic.domain.model.Song
 import com.example.echomusic.domain.model.SourceType
+import com.example.echomusic.domain.model.StreamResolution
 import com.example.echomusic.domain.model.upgradeArtworkUrl
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
@@ -94,6 +95,8 @@ class PlaybackService : MediaSessionService() {
     private var activeCrossfadeAnimJob: Job? = null
     private var servicePreloadJob: Job? = null
     private var serviceErrorRecoveryJob: Job? = null
+    @Volatile
+    private var recoveringSongId: String? = null
     private var skipAppendJob: Job? = null
     private var crossfadeSeconds: Int = 0
     private var lastCrossfadedMediaId: String? = null
@@ -221,8 +224,12 @@ class PlaybackService : MediaSessionService() {
             }
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-                serviceErrorRecoveryJob?.cancel()
-                mediaItem?.mediaId?.let { retryAttemptsByMediaId.remove(it) }
+                // Our own stream-recovery replaceMediaItem also fires this callback. Do not cancel
+                // the recovery job that is doing the replace, or playback stops mid-song.
+                if (mediaItem?.mediaId == null || mediaItem.mediaId != recoveringSongId) {
+                    serviceErrorRecoveryJob?.cancel()
+                    mediaItem?.mediaId?.let { retryAttemptsByMediaId.remove(it) }
+                }
                 sharedPlayerHolder.clearPlaybackError()
                 if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_SEEK) {
                     lastCrossfadedMediaId = null
@@ -275,10 +282,15 @@ class PlaybackService : MediaSessionService() {
                             if (nextFallback != null) {
                                 val idx = player.currentMediaItemIndex
                                 if (idx in 0 until player.mediaItemCount) {
-                                    player.replaceMediaItem(idx, song.toServiceMediaItem())
-                                    if (pos > 1500L) player.seekTo(idx, pos)
-                                    player.prepare()
-                                    player.play()
+                                    recoveringSongId = failedId
+                                    try {
+                                        player.replaceMediaItem(idx, song.toServiceMediaItem())
+                                        if (pos > 1500L) player.seekTo(idx, pos)
+                                        player.prepare()
+                                        player.play()
+                                    } finally {
+                                        recoveringSongId = null
+                                    }
                                     return
                                 }
                             }
@@ -305,10 +317,17 @@ class PlaybackService : MediaSessionService() {
                             .setCustomCacheKey(null)
                             .build()
                         val isCurrent = targetIdx == player.currentMediaItemIndex
-                        player.replaceMediaItem(targetIdx, hlsItem)
-                        if (isCurrent) {
-                            player.prepare()
-                            player.play()
+                        val resumePos = if (isCurrent) player.currentPosition.coerceAtLeast(0L) else 0L
+                        recoveringSongId = hlsRedirect.videoId
+                        try {
+                            player.replaceMediaItem(targetIdx, hlsItem)
+                            if (isCurrent) {
+                                if (resumePos > 1500L) player.seekTo(targetIdx, resumePos)
+                                player.prepare()
+                                player.play()
+                            }
+                        } finally {
+                            recoveringSongId = null
                         }
                         return
                     }
@@ -334,10 +353,17 @@ class PlaybackService : MediaSessionService() {
                             )
                             .build()
                         val isCurrent = targetIdx == player.currentMediaItemIndex
-                        player.replaceMediaItem(targetIdx, mergedItem)
-                        if (isCurrent) {
-                            player.prepare()
-                            player.play()
+                        val resumePos = if (isCurrent) player.currentPosition.coerceAtLeast(0L) else 0L
+                        recoveringSongId = companionRedirect.videoId
+                        try {
+                            player.replaceMediaItem(targetIdx, mergedItem)
+                            if (isCurrent) {
+                                if (resumePos > 1500L) player.seekTo(targetIdx, resumePos)
+                                player.prepare()
+                                player.play()
+                            }
+                        } finally {
+                            recoveringSongId = null
                         }
                         return
                     }
@@ -355,12 +381,17 @@ class PlaybackService : MediaSessionService() {
                     if (nextFallback != null && song.sourceType == SourceType.STREAM) {
                         val idx = player.currentMediaItemIndex
                         if (idx in 0 until player.mediaItemCount) {
-                            player.replaceMediaItem(idx, song.toServiceMediaItem())
-                            if (resumePositionMs > 1500L) {
-                                player.seekTo(idx, resumePositionMs)
+                            recoveringSongId = currentId
+                            try {
+                                player.replaceMediaItem(idx, song.toServiceMediaItem())
+                                if (resumePositionMs > 1500L) {
+                                    player.seekTo(idx, resumePositionMs)
+                                }
+                                player.prepare()
+                                player.play()
+                            } finally {
+                                recoveringSongId = null
                             }
-                            player.prepare()
-                            player.play()
                             return
                         }
                     }
@@ -593,51 +624,69 @@ class PlaybackService : MediaSessionService() {
     ) {
         serviceErrorRecoveryJob?.cancel()
         serviceErrorRecoveryJob = serviceScope.launch {
-            val reResolved = withContext(Dispatchers.IO) {
-                musicRepository.resolveStream(
-                    videoId = song.id,
-                    titleHint = song.title,
-                    artistHint = song.artist,
-                    preferVideo = song.isVideo,
-                    fallbackToAudioIfNoVideo = true,
-                    excludeUrls = dataSourceFactory.getFailedUrls(song.id)
-                )
+            var resolved: StreamResolution? = null
+            var lastError: Throwable? = originError
+            // Short retry loop: refetch the stream URL a few times before giving up.
+            for (attempt in 0 until 3) {
+                if (attempt > 0) delay(500L * attempt)
+                val result = withContext(Dispatchers.IO) {
+                    musicRepository.resolveStream(
+                        videoId = song.id,
+                        titleHint = song.title,
+                        artistHint = song.artist,
+                        preferVideo = song.isVideo,
+                        fallbackToAudioIfNoVideo = true,
+                        excludeUrls = dataSourceFactory.getFailedUrls(song.id)
+                    )
+                }
+                val candidate = result.getOrNull()
+                if (candidate != null) {
+                    resolved = candidate
+                    break
+                }
+                lastError = result.exceptionOrNull() ?: lastError
             }
-            reResolved.onSuccess { res ->
+            val res = resolved
+            if (res != null) {
                 val idx = (0 until player.mediaItemCount).firstOrNull {
                     player.getMediaItemAt(it).mediaId == song.id
                 } ?: -1
                 if (idx >= 0) {
-                    dataSourceFactory.putCachedResolution(song.id, res, song.isVideo)
-                    when {
-                        res.isHls -> {
-                            servicePreloadedHlsUrls[song.id] = res.streamUrl
-                            player.replaceMediaItem(
-                                idx,
-                                song.toServiceMediaItem(
-                                    overrideUrl = res.streamUrl,
-                                    overrideMimeType = MimeTypes.APPLICATION_M3U8
+                    recoveringSongId = song.id
+                    try {
+                        dataSourceFactory.putCachedResolution(song.id, res, song.isVideo)
+                        when {
+                            res.isHls -> {
+                                servicePreloadedHlsUrls[song.id] = res.streamUrl
+                                player.replaceMediaItem(
+                                    idx,
+                                    song.toServiceMediaItem(
+                                        overrideUrl = res.streamUrl,
+                                        overrideMimeType = MimeTypes.APPLICATION_M3U8
+                                    )
                                 )
-                            )
-                        }
-                        res.companionAudioUrl != null -> {
-                            player.replaceMediaItem(
-                                idx,
-                                song.toServiceMediaItem(
-                                    overrideUrl = res.streamUrl,
-                                    companionAudioUrl = res.companionAudioUrl
+                            }
+                            res.companionAudioUrl != null -> {
+                                player.replaceMediaItem(
+                                    idx,
+                                    song.toServiceMediaItem(
+                                        overrideUrl = res.streamUrl,
+                                        companionAudioUrl = res.companionAudioUrl
+                                    )
                                 )
-                            )
+                            }
+                            else -> {
+                                player.replaceMediaItem(idx, song.toServiceMediaItem())
+                            }
                         }
-                        else -> {
-                            player.replaceMediaItem(idx, song.toServiceMediaItem())
+                        if (resumePositionMs > 1500L) {
+                            player.seekTo(idx, resumePositionMs)
                         }
+                        player.prepare()
+                        player.play()
+                    } finally {
+                        recoveringSongId = null
                     }
-                    if (resumePositionMs > 1500L) {
-                        player.seekTo(idx, resumePositionMs)
-                    }
-                    player.prepare()
-                    player.play()
                     return@launch
                 }
             }
@@ -648,7 +697,10 @@ class PlaybackService : MediaSessionService() {
                 if (msg.contains("Source error", ignoreCase = true) || msg.contains("Response code", ignoreCase = true)) {
                     "Stream connection dropped or expired — tap Skip or retry."
                 } else {
-                    msg.ifBlank { "Could not play this track" }
+                    msg.ifBlank {
+                        lastError?.localizedMessage?.takeIf { it.isNotBlank() }
+                            ?: "Could not play this track"
+                    }
                 }
             )
         }

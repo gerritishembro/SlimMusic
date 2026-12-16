@@ -34,6 +34,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import com.example.echomusic.domain.model.Playlist
 import com.example.echomusic.domain.model.Song
+import com.example.echomusic.ui.theme.LocalSlimTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -46,11 +47,12 @@ fun AddToPlaylistSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var newPlaylistName by remember { mutableStateOf("") }
+    val glass = LocalSlimTheme.current.liquidGlass
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface,
+        containerColor = if (glass) MaterialTheme.colorScheme.surface.copy(alpha = 0.84f) else MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface,
         tonalElevation = 0.dp
     ) {

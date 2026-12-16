@@ -60,7 +60,9 @@ data class SlimThemeTokens(
     val compactRows: Boolean = false,
     val hapticsEnabled: Boolean = true,
     val pureAmoled: Boolean = false,
-    val liquidGlass: Boolean = false
+    val liquidGlass: Boolean = false,
+    val scrollMotionBlur: Boolean = true,
+    val motionEnabled: Boolean = true
 )
 
 val LocalSlimTheme = compositionLocalOf { SlimThemeTokens() }
@@ -83,8 +85,10 @@ fun EchoMusicTheme(
     compactRows: Boolean = false,
     hapticsEnabled: Boolean = true,
     liquidGlass: Boolean = false,
+    scrollMotionBlur: Boolean = true,
     content: @Composable () -> Unit
 ) {
+    val motion = rememberMotionCapabilities()
     val targetPrimary = songPalette?.primary ?: Color(themePreset.accentHex)
     val targetAmbient = songPalette?.ambient ?: Color(themePreset.surfaceTintHex)
     val targetSecondary = songPalette?.secondary ?: Color(themePreset.secondaryHex)
@@ -176,7 +180,9 @@ fun EchoMusicTheme(
         compactRows = compactRows,
         hapticsEnabled = hapticsEnabled,
         pureAmoled = pureAmoledBlack,
-        liquidGlass = liquidGlass
+        liquidGlass = liquidGlass,
+        scrollMotionBlur = scrollMotionBlur && motion.animatorsEnabled && !motion.lowRam && !motion.powerSave,
+        motionEnabled = motion.animatorsEnabled
     )
 
     CompositionLocalProvider(

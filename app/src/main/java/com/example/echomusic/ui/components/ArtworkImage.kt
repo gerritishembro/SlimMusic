@@ -52,8 +52,9 @@ fun ArtworkImage(
                     if (!highRes) {
                         size(192)
                     } else {
-                        crossfade(110)
+                        size(512)
                     }
+                    crossfade(120)
                 }
                 .allowHardware(true)
                 .precision(Precision.INEXACT)

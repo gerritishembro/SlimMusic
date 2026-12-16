@@ -66,6 +66,7 @@ import com.example.echomusic.ui.components.rememberLazyLoadedCount
 import com.example.echomusic.ui.components.rememberScrollTickHaptics
 import com.example.echomusic.ui.components.tactileClickable
 import com.example.echomusic.ui.theme.CadenceMotion
+import com.example.echomusic.ui.theme.scrollMotionBlur
 import com.example.echomusic.ui.viewmodel.LibraryViewModel
 
 private enum class LibraryTab(val label: String, val testTag: String) {
@@ -152,7 +153,8 @@ fun LibraryScreen(
             state = listState,
             modifier = Modifier
                 .widthIn(max = 720.dp)
-                .fillMaxSize(),
+                .fillMaxSize()
+                .scrollMotionBlur(listState),
             contentPadding = PaddingValues(
                 start = 16.dp,
                 end = 16.dp,
@@ -311,10 +313,16 @@ fun LibraryScreen(
                         }
                     }
                 } else {
-                    items(playlistRows.size, key = { idx -> "pl_row_${playlistRows[idx].first().id}" }) { rowIdx ->
+                    items(
+                        count = playlistRows.size,
+                        key = { idx -> "pl_row_${playlistRows[idx].first().id}" },
+                        contentType = { "playlist_row" }
+                    ) { rowIdx ->
                         val pair = playlistRows[rowIdx]
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .animateItem(),
                             horizontalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
                             pair.forEach { playlist ->
@@ -442,7 +450,11 @@ fun LibraryScreen(
                     }
                 } else {
                     val visibleSongs = activeSongs.take(loadedCount)
-                    items(visibleSongs, key = { song -> "${selectedTab.name}_${song.id}" }) { song ->
+                    items(
+                        items = visibleSongs,
+                        key = { song -> "${selectedTab.name}_${song.id}" },
+                        contentType = { "library_song" }
+                    ) { song ->
                         SongListItem(
                             song = song,
                             isCurrent = song.id == currentSongId,
@@ -457,7 +469,9 @@ fun LibraryScreen(
                             onToggleDownload = if (song.sourceType == com.example.echomusic.domain.model.SourceType.STREAM) {
                                 { onToggleDownload(song) }
                             } else null,
-                            modifier = Modifier.testTag("library_song_${song.id}")
+                            modifier = Modifier
+                                .animateItem()
+                                .testTag("library_song_${song.id}")
                         )
                     }
                     if (loadedCount < activeSongs.size) {

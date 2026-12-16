@@ -43,6 +43,7 @@ class DataStoreManager @Inject constructor(
         val CROSS_SOURCE_FALLBACK = booleanPreferencesKey("cross_source_fallback")
         val PREVENT_KILLING = booleanPreferencesKey("prevent_killing")
         val LIQUID_GLASS = booleanPreferencesKey("liquid_glass")
+        val SCROLL_MOTION_BLUR = booleanPreferencesKey("scroll_motion_blur")
     }
 
     val audioQuality: Flow<AudioQuality> = context.echoDataStore.data.map { prefs ->
@@ -115,6 +116,10 @@ class DataStoreManager @Inject constructor(
 
     val liquidGlass: Flow<Boolean> = context.echoDataStore.data.map { prefs ->
         prefs[Keys.LIQUID_GLASS] ?: false
+    }
+
+    val scrollMotionBlur: Flow<Boolean> = context.echoDataStore.data.map { prefs ->
+        prefs[Keys.SCROLL_MOTION_BLUR] ?: true
     }
 
     suspend fun setAudioQuality(quality: AudioQuality) {
@@ -190,5 +195,9 @@ class DataStoreManager @Inject constructor(
 
     suspend fun setLiquidGlass(enabled: Boolean) {
         context.echoDataStore.edit { it[Keys.LIQUID_GLASS] = enabled }
+    }
+
+    suspend fun setScrollMotionBlur(enabled: Boolean) {
+        context.echoDataStore.edit { it[Keys.SCROLL_MOTION_BLUR] = enabled }
     }
 }

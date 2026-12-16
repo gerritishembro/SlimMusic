@@ -10,6 +10,8 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -271,7 +273,7 @@ fun EchoMusicRoot() {
     SlimMusicShell(currentUserId = currentUser?.uid)
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
 @Composable
 private fun SlimMusicShell(
     currentUserId: String?,
@@ -291,6 +293,7 @@ private fun SlimMusicShell(
     val autoPlayVideo by mainViewModel.autoPlayVideo.collectAsStateWithLifecycle()
     val hapticsEnabled by mainViewModel.hapticsEnabled.collectAsStateWithLifecycle()
     val liquidGlass by mainViewModel.liquidGlass.collectAsStateWithLifecycle()
+    val scrollMotionBlur by mainViewModel.scrollMotionBlur.collectAsStateWithLifecycle()
     val dynamicPalette by mainViewModel.dynamicPalette.collectAsStateWithLifecycle()
     val syncError by mainViewModel.syncError.collectAsStateWithLifecycle()
 
@@ -367,7 +370,8 @@ private fun SlimMusicShell(
         slimLineAccents = slimLineAccents,
         compactRows = compactRows,
         hapticsEnabled = hapticsEnabled,
-        liquidGlass = liquidGlass
+        liquidGlass = liquidGlass,
+        scrollMotionBlur = scrollMotionBlur
     ) {
         val haptics = rememberAppHaptics()
         val slimTheme = LocalSlimTheme.current
@@ -667,6 +671,7 @@ private fun SlimMusicShell(
             LocalBenHomeCenterReporter provides { center -> benHomeCenterInRoot = center },
             LocalHideInlineBen provides (benStageMode != BenStageMode.DOCKED)
         ) {
+        SharedTransitionLayout(modifier = Modifier.fillMaxSize()) {
         Surface(
             color = Color.Transparent,
             contentColor = TextPrimary,
@@ -807,6 +812,7 @@ private fun SlimMusicShell(
                                 exit = slideOutVertically(CadenceMotion.sheetExit()) { it } +
                                     fadeOut(CadenceMotion.sheetExit())
                             ) {
+                                val miniVisibilityScope = this
                                 currentSong?.let { activeSong ->
                                     Box(
                                         modifier = Modifier
@@ -829,7 +835,9 @@ private fun SlimMusicShell(
                                             onExpand = {
                                                 showPlayerLyrics = false
                                                 isPlayerExpanded = true
-                                            }
+                                            },
+                                            sharedTransitionScope = this@SharedTransitionLayout,
+                                            animatedVisibilityScope = miniVisibilityScope
                                         )
                                     }
                                 }
@@ -1066,8 +1074,11 @@ private fun SlimMusicShell(
                     fadeOut(CadenceMotion.sheetExit()),
                 modifier = Modifier.align(Alignment.Center)
             ) {
+                val fullVisibilityScope = this
                 currentSong?.let { song ->
                     FullPlayerSheet(
+                        sharedTransitionScope = this@SharedTransitionLayout,
+                        animatedVisibilityScope = fullVisibilityScope,
                         song = song,
                         isPlaying = isPlaying,
                         isAudioActivelyPlaying = isAudioActivelyPlaying,
@@ -1128,8 +1139,13 @@ private fun SlimMusicShell(
             if (showQuickMenuSheet) {
                 ModalBottomSheet(
                     onDismissRequest = { showQuickMenuSheet = false },
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    contentColor = TextPrimary
+                    containerColor = if (liquidGlass) {
+                        MaterialTheme.colorScheme.surface.copy(alpha = 0.84f)
+                    } else {
+                        MaterialTheme.colorScheme.surface
+                    },
+                    contentColor = TextPrimary,
+                    tonalElevation = 0.dp
                 ) {
                     Column(
                         modifier = Modifier
@@ -1306,6 +1322,7 @@ private fun SlimMusicShell(
                         .background(Color.White)
                 )
             }
+        }
         }
         }
         }

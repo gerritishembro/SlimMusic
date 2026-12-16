@@ -67,6 +67,8 @@ class PlayerConnection @Inject constructor(
     private var swipePreloadJob: Job? = null
     private var playRequestJob: Job? = null
     private var errorRecoveryJob: Job? = null
+    @Volatile
+    private var recoveringSongId: String? = null
     private var similarQueueJob: Job? = null
     private var lastRecordedSongId: String? = null
     private val retryAttemptsByMediaId = ConcurrentHashMap<String, Int>()
@@ -161,10 +163,15 @@ class PlayerConnection @Inject constructor(
                     val pos = player.currentPosition.coerceAtLeast(0L)
                     val nextFallback = dataSourceFactory.advanceFallbackOrInvalidate(song.id, song.isVideo)
                     if (nextFallback != null && song.sourceType == SourceType.STREAM && !song.downloaded) {
-                        player.replaceMediaItem(idx, song.toMediaItem())
-                        if (pos > 1500L) player.seekTo(idx, pos)
-                        player.prepare()
-                        player.play()
+                        recoveringSongId = song.id
+                        try {
+                            player.replaceMediaItem(idx, song.toMediaItem())
+                            if (pos > 1500L) player.seekTo(idx, pos)
+                            player.prepare()
+                            player.play()
+                        } finally {
+                            recoveringSongId = null
+                        }
                     } else {
                         recoverStreamAsync(player, song, pos)
                     }
@@ -227,8 +234,12 @@ class PlayerConnection @Inject constructor(
             }
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-                errorRecoveryJob?.cancel()
-                mediaItem?.mediaId?.let { retryAttemptsByMediaId.remove(it) }
+                // Our own stream-recovery replaceMediaItem also fires this callback. Do not cancel
+                // the recovery job that is doing the replace, or playback stops mid-song.
+                if (mediaItem?.mediaId == null || mediaItem.mediaId != recoveringSongId) {
+                    errorRecoveryJob?.cancel()
+                    mediaItem?.mediaId?.let { retryAttemptsByMediaId.remove(it) }
+                }
                 _playbackError.value = null
                 _hasActiveVideo.value = false
                 syncQueueAndCurrent(player)
@@ -279,51 +290,68 @@ class PlayerConnection @Inject constructor(
     ) {
         errorRecoveryJob?.cancel()
         errorRecoveryJob = scope.launch {
-            val reResolved = withContext(Dispatchers.IO) {
-                musicRepository.resolveStream(
-                    videoId = song.id,
-                    titleHint = song.title,
-                    artistHint = song.artist,
-                    preferVideo = song.isVideo,
-                    fallbackToAudioIfNoVideo = true,
-                    excludeUrls = dataSourceFactory.getFailedUrls(song.id)
-                )
+            var resolved: StreamResolution? = null
+            var lastError: Throwable? = originError
+            for (attempt in 0 until 3) {
+                if (attempt > 0) delay(500L * attempt)
+                val result = withContext(Dispatchers.IO) {
+                    musicRepository.resolveStream(
+                        videoId = song.id,
+                        titleHint = song.title,
+                        artistHint = song.artist,
+                        preferVideo = song.isVideo,
+                        fallbackToAudioIfNoVideo = true,
+                        excludeUrls = dataSourceFactory.getFailedUrls(song.id)
+                    )
+                }
+                val candidate = result.getOrNull()
+                if (candidate != null) {
+                    resolved = candidate
+                    break
+                }
+                lastError = result.exceptionOrNull() ?: lastError
             }
-            reResolved.onSuccess { res ->
+            val res = resolved
+            if (res != null) {
                 val idx = (0 until player.mediaItemCount).firstOrNull {
                     player.getMediaItemAt(it).mediaId == song.id
                 } ?: -1
                 if (idx >= 0) {
-                    dataSourceFactory.putCachedResolution(song.id, res, song.isVideo)
-                    when {
-                        res.isHls -> {
-                            preloadedHlsUrls[song.id] = res.streamUrl
-                            player.replaceMediaItem(
-                                idx,
-                                song.toMediaItem(
-                                    overrideUrl = res.streamUrl,
-                                    overrideMimeType = MimeTypes.APPLICATION_M3U8
+                    recoveringSongId = song.id
+                    try {
+                        dataSourceFactory.putCachedResolution(song.id, res, song.isVideo)
+                        when {
+                            res.isHls -> {
+                                preloadedHlsUrls[song.id] = res.streamUrl
+                                player.replaceMediaItem(
+                                    idx,
+                                    song.toMediaItem(
+                                        overrideUrl = res.streamUrl,
+                                        overrideMimeType = MimeTypes.APPLICATION_M3U8
+                                    )
                                 )
-                            )
-                        }
-                        res.companionAudioUrl != null -> {
-                            player.replaceMediaItem(
-                                idx,
-                                song.toMediaItem(
-                                    overrideUrl = res.streamUrl,
-                                    companionAudioUrl = res.companionAudioUrl
+                            }
+                            res.companionAudioUrl != null -> {
+                                player.replaceMediaItem(
+                                    idx,
+                                    song.toMediaItem(
+                                        overrideUrl = res.streamUrl,
+                                        companionAudioUrl = res.companionAudioUrl
+                                    )
                                 )
-                            )
+                            }
+                            else -> {
+                                player.replaceMediaItem(idx, song.toMediaItem())
+                            }
                         }
-                        else -> {
-                            player.replaceMediaItem(idx, song.toMediaItem())
+                        if (resumePositionMs > 1500L) {
+                            player.seekTo(idx, resumePositionMs)
                         }
+                        player.prepare()
+                        player.play()
+                    } finally {
+                        recoveringSongId = null
                     }
-                    if (resumePositionMs > 1500L) {
-                        player.seekTo(idx, resumePositionMs)
-                    }
-                    player.prepare()
-                    player.play()
                     return@launch
                 }
             }
@@ -331,6 +359,7 @@ class PlayerConnection @Inject constructor(
             _isBuffering.value = false
             withController { mc -> runCatching { mc.pause() } }
             _playbackError.value = originError?.let { formatFriendlyError(it) }
+                ?: lastError?.localizedMessage?.takeIf { it.isNotBlank() }
                 ?: "Could not play this track. Tap Play to retry or skip it."
         }
     }
@@ -507,92 +536,27 @@ class PlayerConnection @Inject constructor(
         _isPlaying.value = true
         _positionMs.value = 0L
         _durationMs.value = targetSong.durationMs
-        withController { mc ->
-            mc.pause()
-            mc.stop()
-        }
         _currentSong.value = targetSong
         _queue.value = songs
         _currentIndex.value = safeStart
         _isBuffering.value = true
 
+        // Update the player queue right away with the tapped track at the start index, so the
+        // UI and the mini player show the tapped song at once. Stream URLs are resolved lazily
+        // in the background by the data source while the player buffers.
+        val mediaItems = songs.map { song -> buildResolvedMediaItem(song) }
+        withController { mc ->
+            _playbackError.value = null
+            mc.setMediaItems(mediaItems, safeStart, 0L)
+            mc.prepare()
+            mc.play()
+            scheduleNextTrackPreload(mc)
+        }
+
         playRequestJob = scope.launch {
             launch(Dispatchers.IO) {
                 songs.take(25).forEach { musicRepository.cacheSongMetadata(it) }
                 prefetchArtworkAndPalette(targetSong)
-            }
-
-            var startingResolution: StreamResolution? = null
-            val alreadyCachedHls = preloadedHlsUrls[targetSong.id]
-            val alreadyCachedEntry = dataSourceFactory.getCachedEntry(targetSong.id, targetSong.isVideo)
-
-            if (targetSong.sourceType == SourceType.STREAM &&
-                !targetSong.downloaded &&
-                alreadyCachedHls == null &&
-                alreadyCachedEntry == null
-            ) {
-                val resolved = withContext(Dispatchers.IO) {
-                    musicRepository.resolveStream(
-                        videoId = targetSong.id,
-                        titleHint = targetSong.title,
-                        artistHint = targetSong.artist,
-                        preferVideo = targetSong.isVideo,
-                        fallbackToAudioIfNoVideo = true,
-                        excludeUrls = dataSourceFactory.getFailedUrls(targetSong.id)
-                    )
-                }
-                resolved.onSuccess { res ->
-                    startingResolution = res
-                    if (res.isHls) {
-                        preloadedHlsUrls[targetSong.id] = res.streamUrl
-                    } else {
-                        dataSourceFactory.putCachedResolution(targetSong.id, res, targetSong.isVideo)
-                    }
-                }.onFailure { err ->
-                    _isPlaying.value = false
-                    _isBuffering.value = false
-                    // Drop any previous queue so pressing Play cannot resume an unrelated old track.
-                    _queue.value = listOf(targetSong)
-                    _currentIndex.value = 0
-                    withController { mc ->
-                        mc.stop()
-                        mc.clearMediaItems()
-                    }
-                    val rawMsg = err.localizedMessage.orEmpty()
-                    _playbackError.value = if (rawMsg.contains("No playable", ignoreCase = true)) {
-                        "Could not play \"${targetSong.title}\". No stream was found for this track."
-                    } else {
-                        rawMsg.ifBlank { "Unable to resolve stream" }
-                    }
-                    return@launch
-                }
-            }
-
-            val mediaItems = songs.mapIndexed { idx, song ->
-                if (idx == safeStart && startingResolution != null) {
-                    val res = startingResolution!!
-                    when {
-                        res.isHls -> song.toMediaItem(
-                            overrideUrl = res.streamUrl,
-                            overrideMimeType = MimeTypes.APPLICATION_M3U8
-                        )
-                        res.companionAudioUrl != null -> song.toMediaItem(
-                            overrideUrl = res.streamUrl,
-                            companionAudioUrl = res.companionAudioUrl
-                        )
-                        else -> song.toMediaItem()
-                    }
-                } else {
-                    buildResolvedMediaItem(song)
-                }
-            }
-
-            withController { mc ->
-                _playbackError.value = null
-                mc.setMediaItems(mediaItems, safeStart, 0L)
-                mc.prepare()
-                mc.play()
-                scheduleNextTrackPreload(mc)
             }
         }
     }
