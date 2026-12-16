@@ -17,3 +17,4 @@ local.properties
 .env
 .android-preview/
 *-debug.log
+rust/slimcore/target/

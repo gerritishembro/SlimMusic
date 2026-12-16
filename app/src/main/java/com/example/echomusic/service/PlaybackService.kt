@@ -627,8 +627,10 @@ class PlaybackService : MediaSessionService() {
             var resolved: StreamResolution? = null
             var lastError: Throwable? = originError
             // Short retry loop: refetch the stream URL a few times before giving up.
+            val retryDelays = com.example.echomusic.core.CoreBridge.recoveryDelaysMs()
             for (attempt in 0 until 3) {
-                if (attempt > 0) delay(500L * attempt)
+                val delayMs = retryDelays.getOrElse(attempt) { 500L * attempt }
+                if (delayMs > 0L) delay(delayMs)
                 val result = withContext(Dispatchers.IO) {
                     musicRepository.resolveStream(
                         videoId = song.id,

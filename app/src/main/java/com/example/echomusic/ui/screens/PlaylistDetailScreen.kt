@@ -97,6 +97,8 @@ import com.example.echomusic.ui.theme.GlassDropdownMenu
 import com.example.echomusic.ui.theme.HairlineBorder
 import com.example.echomusic.ui.theme.LocalSlimTheme
 import com.example.echomusic.ui.theme.glassDialogColor
+import com.example.echomusic.ui.theme.glassDialogWindow
+import com.example.echomusic.ui.theme.glassRimOverlay
 import com.example.echomusic.ui.theme.liquidGlass
 import com.example.echomusic.ui.theme.scrollMotionBlur
 import com.example.echomusic.ui.viewmodel.PlaylistDetailViewModel
@@ -555,8 +557,13 @@ fun PlaylistDetailScreen(
     }
 
     if (showRenameDialog) {
+        val renameDialogShape = RoundedCornerShape(28.dp)
         AlertDialog(
             onDismissRequest = { showRenameDialog = false },
+            modifier = Modifier
+                .glassDialogWindow()
+                .glassRimOverlay(renameDialogShape),
+            shape = renameDialogShape,
             containerColor = glassDialogColor(),
             titleContentColor = MaterialTheme.colorScheme.onSurface,
             textContentColor = MaterialTheme.colorScheme.onSurface,
@@ -602,8 +609,13 @@ fun PlaylistDetailScreen(
         val tracksWithArt = remember(songs) {
             songs.filter { !it.artworkUrl.isNullOrBlank() }.distinctBy { it.artworkUrl }
         }
+        val coverDialogShape = RoundedCornerShape(28.dp)
         AlertDialog(
             onDismissRequest = { showCoverDialog = false },
+            modifier = Modifier
+                .glassDialogWindow()
+                .glassRimOverlay(coverDialogShape),
+            shape = coverDialogShape,
             containerColor = glassDialogColor(),
             titleContentColor = MaterialTheme.colorScheme.onSurface,
             textContentColor = MaterialTheme.colorScheme.onSurface,
@@ -731,8 +743,13 @@ fun PlaylistDetailScreen(
     }
 
     if (showDeleteDialog) {
+        val deleteDialogShape = RoundedCornerShape(28.dp)
         AlertDialog(
             onDismissRequest = { showDeleteDialog = false },
+            modifier = Modifier
+                .glassDialogWindow()
+                .glassRimOverlay(deleteDialogShape),
+            shape = deleteDialogShape,
             containerColor = glassDialogColor(),
             titleContentColor = MaterialTheme.colorScheme.error,
             textContentColor = MaterialTheme.colorScheme.onSurface,

@@ -10,6 +10,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.File
+import java.util.concurrent.Executors
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -47,6 +48,10 @@ class SlimDiskCache @Inject constructor(
 
     private val homeMemCache = LruCache<String, CachedHomeFeedPayload>(12)
     private val searchMemCache = LruCache<String, CachedSearchPayload>(32)
+    // Disk writes and JSON encoding happen on one background thread, never on the UI thread.
+    private val writeExecutor = Executors.newSingleThreadExecutor { r ->
+        Thread(r, "slim-cache-write").apply { isDaemon = true }
+    }
 
     fun getHomeFeed(mood: String?): SwrCacheEntry<HomeFeed>? {
         val key = homeKey(mood)
@@ -75,8 +80,10 @@ class SlimDiskCache @Inject constructor(
             feed = feed
         )
         homeMemCache.put(key, payload)
-        runCatching {
-            prefs.edit().putString(key, json.encodeToString(payload)).apply()
+        writeExecutor.execute {
+            runCatching {
+                prefs.edit().putString(key, json.encodeToString(payload)).apply()
+            }
         }
     }
 
@@ -114,19 +121,23 @@ class SlimDiskCache @Inject constructor(
             results = results
         )
         searchMemCache.put(key, payload)
-        runCatching {
-            val files = searchDir.listFiles()
-            if (files != null && files.size > 40) {
-                files.sortedBy { it.lastModified() }.take(files.size - 30).forEach { it.delete() }
+        writeExecutor.execute {
+            runCatching {
+                val files = searchDir.listFiles()
+                if (files != null && files.size > 40) {
+                    files.sortedBy { it.lastModified() }.take(files.size - 30).forEach { it.delete() }
+                }
+                File(searchDir, "$key.json").writeText(json.encodeToString(payload))
             }
-            File(searchDir, "$key.json").writeText(json.encodeToString(payload))
         }
     }
 
     fun clearDiscoveryCache() {
         homeMemCache.evictAll()
-        prefs.edit().clear().apply()
-        runCatching { searchDir.deleteRecursively(); searchDir.mkdirs() }
+        writeExecutor.execute {
+            prefs.edit().clear().apply()
+            runCatching { searchDir.deleteRecursively(); searchDir.mkdirs() }
+        }
     }
 
     private fun homeKey(mood: String?): String {

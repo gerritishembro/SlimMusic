@@ -87,6 +87,8 @@ import com.example.echomusic.ui.theme.GlassDropdownMenu
 import com.example.echomusic.ui.theme.HairlineBorder
 import com.example.echomusic.ui.theme.LocalSlimTheme
 import com.example.echomusic.ui.theme.glassDialogColor
+import com.example.echomusic.ui.theme.glassDialogWindow
+import com.example.echomusic.ui.theme.glassRimOverlay
 import com.example.echomusic.ui.theme.liquidGlass
 import com.example.echomusic.ui.theme.scrollMotionBlur
 import com.example.echomusic.ui.viewmodel.SettingsViewModel
@@ -706,8 +708,13 @@ fun SettingsScreen(
     }
 
     if (showImportPlaylistDialog) {
+        val importDialogShape = RoundedCornerShape(28.dp)
         AlertDialog(
             onDismissRequest = { showImportPlaylistDialog = false },
+            modifier = Modifier
+                .glassDialogWindow()
+                .glassRimOverlay(importDialogShape),
+            shape = importDialogShape,
             containerColor = glassDialogColor(),
             titleContentColor = MaterialTheme.colorScheme.onSurface,
             textContentColor = MaterialTheme.colorScheme.onSurface,

@@ -1,5 +1,6 @@
 package com.example.echomusic.data.repository
 
+import com.example.echomusic.core.CoreBridge
 import com.example.echomusic.data.local.ArtistAffinityDao
 import com.example.echomusic.data.local.ArtistAffinityEntity
 import com.example.echomusic.data.local.DataStoreManager
@@ -137,7 +138,9 @@ class MusicRepository @Inject constructor(
     suspend fun getCachedSearch(query: String, filter: SearchFilter): SwrCacheEntry<SearchResults>? {
         val trimmed = query.trim()
         if (trimmed.isBlank() || filter == SearchFilter.LOCAL) return null
-        return diskCache.getSearchResults(trimmed, filter)
+        return kotlinx.coroutines.withContext(Dispatchers.IO) {
+            diskCache.getSearchResults(trimmed, filter)
+        }
     }
 
     suspend fun search(query: String, filter: SearchFilter): Result<SearchResults> {
@@ -157,14 +160,9 @@ class MusicRepository @Inject constructor(
             val localMatches = localMediaRepository.searchLocalSongs(trimmed)
             return remoteResult.map { remote ->
                 val enrichedRemote = remote.songs.map { mergeLocalFlags(it) }
-                val enrichedVideos = remote.videos.map { mergeLocalFlags(it) }
-                val exactLocal = localMatches.filter {
-                    it.title.equals(trimmed, ignoreCase = true) ||
-                        it.title.startsWith(trimmed, ignoreCase = true)
-                }
-                val otherLocal = localMatches.filterNot { it in exactLocal }
+                            val enrichedVideos = remote.videos.map { mergeLocalFlags(it) }
                 remote.copy(
-                    songs = (exactLocal + enrichedRemote + otherLocal).distinctBy { it.id },
+                    songs = CoreBridge.mergeSearchOrder(localMatches, enrichedRemote, trimmed),
                     videos = enrichedVideos
                 )
             }
@@ -183,13 +181,8 @@ class MusicRepository @Inject constructor(
         val enrichedVideos = raw.videos.map { mergeLocalFlags(it) }
         return if (filter == SearchFilter.ALL) {
             val localMatches = localMediaRepository.searchLocalSongs(trimmed)
-            val exactLocal = localMatches.filter {
-                it.title.equals(trimmed, ignoreCase = true) ||
-                    it.title.startsWith(trimmed, ignoreCase = true)
-            }
-            val otherLocal = localMatches.filterNot { it in exactLocal }
             raw.copy(
-                songs = (exactLocal + enrichedSongs + otherLocal).distinctBy { it.id },
+                songs = CoreBridge.mergeSearchOrder(localMatches, enrichedSongs, trimmed),
                 videos = enrichedVideos
             )
         } else {
@@ -415,12 +408,7 @@ class MusicRepository @Inject constructor(
         )
     }
 
-    fun normalizeArtistKey(artist: String): String =
-        artist.lowercase()
-            .replace(Regex("\\s*(feat\\.|ft\\.|featuring|&|,).*"), "")
-            .replace(Regex("[^a-z0-9 ]"), " ")
-            .replace(Regex("\\s+"), " ")
-            .trim()
+    fun normalizeArtistKey(artist: String): String = CoreBridge.normalizeArtistKey(artist)
 
     suspend fun getRemotePlaylistTracks(urlOrId: String): Result<List<Song>> =
         sourceProvider.getPlaylistTracks(urlOrId).map { tracks ->

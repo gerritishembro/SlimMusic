@@ -1,0 +1,16 @@
+HSPLcom/example/MainActivity;->onCreate(Landroid/os/Bundle;)V
+Lcom/example/MainActivity;
+Lcom/example/echomusic/EchoMusicApp;
+Lcom/example/echomusic/core/RustCore;
+Lcom/example/echomusic/data/repository/MusicRepository;
+Lcom/example/echomusic/service/PlayerConnection;
+Lcom/example/echomusic/ui/EchoAppShellKt;
+Landroidx/activity/ComponentActivity;
+Landroidx/compose/foundation/lazy/LazyListState;
+Landroidx/compose/material3/MaterialThemeKt;
+Landroidx/compose/runtime/ComposerImpl;
+Landroidx/compose/runtime/SnapshotStateKt;
+Landroidx/compose/ui/node/NodeCoordinator;
+Landroidx/compose/ui/platform/AndroidComposeView;
+Landroidx/compose/ui/platform/CompositionLocalsKt;
+Lkotlin/coroutines/Continuation;

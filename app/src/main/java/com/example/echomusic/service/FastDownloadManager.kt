@@ -8,6 +8,7 @@ import androidx.annotation.OptIn
 import androidx.core.net.toUri
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
+import com.example.echomusic.core.CoreBridge
 import androidx.media3.exoplayer.offline.DownloadRequest
 import androidx.media3.exoplayer.offline.DownloadService
 import com.example.echomusic.data.remote.StreamRequestHeaders
@@ -1135,24 +1136,6 @@ class FastDownloadManager @Inject constructor(
             startOffset: Long,
             totalBytes: Long,
             lineCount: Int = LINE_COUNT
-        ): List<LongRange> {
-            val safeStart = startOffset.coerceAtLeast(0L)
-            if (totalBytes <= 0L || safeStart >= totalBytes) return emptyList()
-            val remaining = totalBytes - safeStart
-            val segments = lineCount.coerceIn(1, remaining.coerceAtMost(64L).toInt())
-            val chunkSize = remaining / segments
-            val remainder = remaining % segments
-            val result = ArrayList<LongRange>(segments)
-            var cursor = safeStart
-            for (i in 0 until segments) {
-                val extra = if (i < remainder) 1L else 0L
-                val segLen = chunkSize + extra
-                if (segLen <= 0L) continue
-                val segEnd = (cursor + segLen - 1L).coerceAtMost(totalBytes - 1L)
-                result.add(cursor..segEnd)
-                cursor = segEnd + 1L
-            }
-            return result
-        }
+        ): List<LongRange> = CoreBridge.computeByteRanges(startOffset, totalBytes, lineCount)
     }
 }

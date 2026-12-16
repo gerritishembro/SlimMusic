@@ -127,6 +127,7 @@ import com.example.echomusic.ui.theme.CadenceMotion
 import com.example.echomusic.ui.theme.GlassDropdownMenu
 import com.example.echomusic.ui.theme.HairlineBorder
 import com.example.echomusic.ui.theme.LocalSlimTheme
+import com.example.echomusic.ui.theme.glassBackdropPanel
 import com.example.echomusic.ui.theme.scrollMotionBlur
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
@@ -257,10 +258,12 @@ fun FullPlayerSheet(
         song.album.ifBlank { song.artist }
     }
 
+    val glassPanelEnabled = slimTheme.liquidGlass
     Surface(
         modifier = Modifier
             .fillMaxSize()
             .graphicsLayer { translationY = animatedSheetOffsetY }
+            .glassBackdropPanel(accent = accent, enabled = glassPanelEnabled)
             .pointerInput(song.id) {
                 detectVerticalDragGestures(
                     onDragStart = {
@@ -286,7 +289,7 @@ fun FullPlayerSheet(
                 )
             }
             .testTag("full_player_sheet"),
-        color = MaterialTheme.colorScheme.background
+        color = if (glassPanelEnabled) Color.Transparent else MaterialTheme.colorScheme.background
     ) {
         BoxWithConstraints(
             modifier = Modifier

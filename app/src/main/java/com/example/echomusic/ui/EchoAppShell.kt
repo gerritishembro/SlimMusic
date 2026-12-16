@@ -162,8 +162,12 @@ import com.example.echomusic.ui.theme.EchoMusicTheme
 import com.example.echomusic.ui.theme.EmphasizedAccelerateEasing
 import com.example.echomusic.ui.theme.EmphasizedEasing
 import com.example.echomusic.ui.theme.HairlineBorder
+import com.example.echomusic.ui.theme.LocalGlassBackdrop
 import com.example.echomusic.ui.theme.LocalSlimTheme
 import com.example.echomusic.ui.theme.TextPrimary
+import com.example.echomusic.ui.theme.glassBackdropSource
+import com.example.echomusic.ui.theme.glassRimOverlay
+import com.example.echomusic.ui.theme.rememberGlassBackdropState
 import com.example.echomusic.ui.viewmodel.MainViewModel
 import com.example.echomusic.ui.viewmodel.PlayerViewModel
 import com.google.firebase.Firebase
@@ -375,6 +379,7 @@ private fun SlimMusicShell(
     ) {
         val haptics = rememberAppHaptics()
         val slimTheme = LocalSlimTheme.current
+        val glassBackdrop = rememberGlassBackdropState()
         val shellScope = rememberCoroutineScope()
         val density = LocalDensity.current
         val navBackStackEntry by navController.currentBackStackEntryAsState()
@@ -663,6 +668,7 @@ private fun SlimMusicShell(
         }.orEmpty()
 
         CompositionLocalProvider(
+            LocalGlassBackdrop provides glassBackdrop,
             LocalPointerFocusHolder provides pointerFocusHolder,
             LocalMascotIsPlaying provides isAudioActivelyPlaying,
             LocalAudioMetricsSampler provides audioMetricsSampler,
@@ -851,7 +857,9 @@ private fun SlimMusicShell(
                     NavHost(
                         navController = navController,
                         startDestination = HomeRoute,
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .glassBackdropSource(glassBackdrop),
                         enterTransition = {
                             val fromTab = initialState.destination.topLevelIndex()
                             val toTab = targetState.destination.topLevelIndex()
@@ -1137,8 +1145,11 @@ private fun SlimMusicShell(
             }
 
             if (showQuickMenuSheet) {
+                val quickSheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
                 ModalBottomSheet(
                     onDismissRequest = { showQuickMenuSheet = false },
+                    modifier = Modifier.glassRimOverlay(quickSheetShape),
+                    shape = quickSheetShape,
                     containerColor = if (liquidGlass) {
                         MaterialTheme.colorScheme.surface.copy(alpha = 0.84f)
                     } else {

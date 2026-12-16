@@ -188,14 +188,17 @@ sealed interface UiState<out T> {
     data class Error(val message: String) : UiState<Nothing>
 }
 
+private val googleThumbSizeRegex = Regex("=w\\d+-h\\d+[^?&#]*")
+private val googleThumbSquareRegex = Regex("=s\\d+[^?&#]*")
+
 fun upgradeArtworkUrl(rawUrl: String?): String? {
     val trimmed = rawUrl?.trim()?.takeIf { it.isNotEmpty() } ?: return null
     return when {
         trimmed.contains("googleusercontent.com", ignoreCase = true) ||
             trimmed.contains("ggpht.com", ignoreCase = true) -> {
             trimmed
-                .replace(Regex("=w\\d+-h\\d+[^?&#]*"), "=w1080-h1080-l90-rj")
-                .replace(Regex("=s\\d+[^?&#]*"), "=s1080")
+                .replace(googleThumbSizeRegex, "=w1080-h1080-l90-rj")
+                .replace(googleThumbSquareRegex, "=s1080")
         }
         trimmed.contains("sndcdn.com", ignoreCase = true) -> {
             trimmed

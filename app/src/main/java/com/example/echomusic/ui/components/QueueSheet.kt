@@ -62,6 +62,8 @@ import com.example.echomusic.domain.model.Song
 import com.example.echomusic.ui.theme.HairlineBorder
 import com.example.echomusic.ui.theme.LocalSlimTheme
 import com.example.echomusic.ui.theme.glassDialogColor
+import com.example.echomusic.ui.theme.glassDialogWindow
+import com.example.echomusic.ui.theme.glassRimOverlay
 import com.example.echomusic.ui.theme.scrollMotionBlur
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -90,9 +92,12 @@ fun QueueSheet(
         MaterialTheme.colorScheme.surface
     }
 
+    val sheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
+        modifier = Modifier.glassRimOverlay(sheetShape),
         sheetState = sheetState,
+        shape = sheetShape,
         containerColor = sheetContainer,
         contentColor = MaterialTheme.colorScheme.onSurface,
         tonalElevation = 0.dp
@@ -341,8 +346,13 @@ fun QueueSheet(
     }
 
     if (showSaveDialog) {
+        val dialogShape = RoundedCornerShape(28.dp)
         AlertDialog(
             onDismissRequest = { showSaveDialog = false },
+            modifier = Modifier
+                .glassDialogWindow()
+                .glassRimOverlay(dialogShape),
+            shape = dialogShape,
             containerColor = glassDialogColor(),
             titleContentColor = MaterialTheme.colorScheme.onSurface,
             textContentColor = MaterialTheme.colorScheme.onSurface,

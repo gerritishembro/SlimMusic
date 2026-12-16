@@ -13,6 +13,9 @@ import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.CacheWriter
 import androidx.media3.datasource.okhttp.OkHttpDataSource
+import com.example.echomusic.core.CacheResolveDecision
+import com.example.echomusic.core.CachedStreamEntry
+import com.example.echomusic.core.StreamCacheStore
 import com.example.echomusic.data.remote.StreamRequestHeaders
 import com.example.echomusic.data.repository.MusicRepository
 import com.example.echomusic.domain.model.StreamResolution
@@ -33,8 +36,9 @@ class EchoDataSourceFactory @Inject constructor(
     private val cacheManager: EchoCacheManager,
     private val musicRepository: MusicRepository
 ) {
-    private val resolvedCache = ConcurrentHashMap<String, CachedStreamEntry>()
-    private val failedUrlsByTrack = ConcurrentHashMap<String, MutableList<FailedUrlEntry>>()
+    // Stream cache, failed-URL table, expiry and fallback policy run in the Rust core
+    // (with an identical Kotlin fallback when the native library is unavailable).
+    private val streamCache: StreamCacheStore = StreamCacheStore.create()
 
     private val streamOkHttpClient: OkHttpClient = okHttpClient.newBuilder()
         .connectTimeout(8, TimeUnit.SECONDS)
@@ -112,45 +116,38 @@ class EchoDataSourceFactory @Inject constructor(
         if (compAudio != null && resolution.companionAudioHeaders.isNotEmpty()) {
             StreamRequestHeaders.registerUrlHeaders(compAudio, resolution.companionAudioHeaders)
         }
-        val key = cacheKey(videoId, preferVideo)
-        val previousPrimary = resolvedCache[key]?.urls?.firstOrNull()
+        val key = StreamCacheStore.cacheKey(videoId, preferVideo)
         val diskKey = trackMediaCacheKey(videoId, preferVideo)
+        val previousPrimary = streamCache.put(
+            key = key,
+            entry = CachedStreamEntry(
+                urls = urls,
+                resolvedAtMs = System.currentTimeMillis(),
+                isHls = resolution.isHls,
+                hasVideo = resolution.hasVideo,
+                highlightStartMs = resolution.highlightStartMs,
+                companionAudioUrl = compAudio
+            )
+        )
         if (previousPrimary != null && previousPrimary != urls.first()) {
             // Never stitch bytes from a new stream URL/codec onto cached prefix from a previous URL
             cacheManager.removeTrackCache(diskKey)
         }
-        resolvedCache[key] = CachedStreamEntry(
-            urls = urls,
-            resolvedAtMs = System.currentTimeMillis(),
-            isHls = resolution.isHls,
-            hasVideo = resolution.hasVideo,
-            highlightStartMs = resolution.highlightStartMs,
-            companionAudioUrl = compAudio
-        )
     }
 
     fun getCachedResolution(videoId: String, preferVideo: Boolean = false): String? =
         getCachedEntry(videoId, preferVideo)?.urls?.firstOrNull()
 
-    fun getCachedEntry(videoId: String, preferVideo: Boolean = false): CachedStreamEntry? {
-        val now = System.currentTimeMillis()
-        val entry = resolvedCache[cacheKey(videoId, preferVideo)]
-            ?: (if (!preferVideo) null else resolvedCache[cacheKey(videoId, false)])
-            ?: return null
-        if (now - entry.resolvedAtMs >= URL_TTL_MS) return null
-        val primaryUrl = entry.urls.firstOrNull() ?: return null
-        if (isUrlExpiredOrNearExpiry(primaryUrl, now)) return null
-        return entry
-    }
+    fun getCachedEntry(videoId: String, preferVideo: Boolean = false): CachedStreamEntry? =
+        streamCache.getValidEntry(
+            videoId,
+            preferVideo,
+            System.currentTimeMillis(),
+            EXPIRY_SAFETY_BUFFER_MS
+        )
 
-    fun getFailedUrls(videoId: String): Set<String> {
-        val now = System.currentTimeMillis()
-        val list = failedUrlsByTrack[videoId] ?: return emptySet()
-        synchronized(list) {
-            list.removeAll { now - it.failedAtMs > FAILED_URL_TTL_MS }
-            return list.map { it.url }.toSet()
-        }
-    }
+    fun getFailedUrls(videoId: String): Set<String> =
+        streamCache.failedUrls(videoId, System.currentTimeMillis())
 
     fun clearTrackCache(videoId: String) {
         cacheManager.removeTrackCache(trackMediaCacheKey(videoId, false))
@@ -159,53 +156,21 @@ class EchoDataSourceFactory @Inject constructor(
     }
 
     fun advanceFallbackOrInvalidate(videoId: String, preferVideo: Boolean = false): String? {
-        val now = System.currentTimeMillis()
-        val key = cacheKey(videoId, preferVideo)
-        val entry = resolvedCache[key] ?: resolvedCache[cacheKey(videoId, false)]
         clearTrackCache(videoId)
-        if (entry != null) {
-            val failedUrl = entry.urls.firstOrNull()
-            if (!failedUrl.isNullOrBlank()) {
-                recordFailedUrl(videoId, failedUrl, now)
-                StreamRequestHeaders.clearUrlHeaders(failedUrl)
-            }
-            val remaining = entry.urls.drop(1).filter {
-                it.isNotBlank() && !isUrlExpiredOrNearExpiry(it, now)
-            }
-            if (remaining.isNotEmpty() && !entry.isHls && entry.companionAudioUrl == null && now - entry.resolvedAtMs < URL_TTL_MS) {
-                resolvedCache[key] = entry.copy(urls = remaining)
-                return remaining.first()
-            }
-        }
-        invalidateResolvedUrl(videoId)
-        return null
+        val outcome = streamCache.advanceFallback(
+            videoId,
+            preferVideo,
+            System.currentTimeMillis(),
+            EXPIRY_SAFETY_BUFFER_MS
+        )
+        outcome.staleUrls.forEach { StreamRequestHeaders.clearUrlHeaders(it) }
+        return outcome.nextUrl
     }
 
     fun invalidateResolvedUrl(videoId: String) {
-        val now = System.currentTimeMillis()
         clearTrackCache(videoId)
-        listOf(cacheKey(videoId, false), cacheKey(videoId, true)).forEach { key ->
-            resolvedCache.remove(key)?.let { entry ->
-                entry.urls.firstOrNull()?.let { firstUrl ->
-                    recordFailedUrl(videoId, firstUrl, now)
-                    StreamRequestHeaders.clearUrlHeaders(firstUrl)
-                }
-                entry.companionAudioUrl?.let { compUrl ->
-                    recordFailedUrl(videoId, compUrl, now)
-                    StreamRequestHeaders.clearUrlHeaders(compUrl)
-                }
-            }
-        }
-    }
-
-    private fun recordFailedUrl(videoId: String, url: String, nowMs: Long) {
-        val list = failedUrlsByTrack.getOrPut(videoId) { mutableListOf() }
-        synchronized(list) {
-            list.removeAll { nowMs - it.failedAtMs > FAILED_URL_TTL_MS }
-            if (list.none { it.url == url }) {
-                list.add(FailedUrlEntry(url, nowMs))
-            }
-        }
+        val stale = streamCache.invalidate(videoId, System.currentTimeMillis())
+        stale.forEach { StreamRequestHeaders.clearUrlHeaders(it) }
     }
 
     fun preloadProgressiveHead(
@@ -302,38 +267,27 @@ class EchoDataSourceFactory @Inject constructor(
         val artistHint = uri.getQueryParameter(PARAM_ARTIST)
         val preferVideo = uri.getQueryParameter(PARAM_VIDEO) == "1"
         val isCompanionAudio = uri.getQueryParameter(PARAM_AUDIO_ONLY) == "1"
-        val key = cacheKey(videoId, preferVideo)
         val diskKey = if (isCompanionAudio) "${videoId}_ca" else trackMediaCacheKey(videoId, preferVideo)
 
-        val now = System.currentTimeMillis()
-        val cached = resolvedCache[key]
-        val resolvedUrl: String = if (
-            isCompanionAudio &&
-            cached != null &&
-            now - cached.resolvedAtMs < URL_TTL_MS &&
-            !cached.companionAudioUrl.isNullOrBlank() &&
-            !isUrlExpiredOrNearExpiry(cached.companionAudioUrl, now)
-        ) {
-            cached.companionAudioUrl
-        } else if (
-            cached != null &&
-            now - cached.resolvedAtMs < URL_TTL_MS &&
-            (!cached.isHls || allowHlsRedirect)
-        ) {
-            val url = cached.urls.firstOrNull()?.takeUnless { isUrlExpiredOrNearExpiry(it, now) }
-            if (url != null) {
-                if (cached.isHls && allowHlsRedirect) {
-                    throw HlsStreamRedirectException(videoId, url)
-                }
-                if (cached.companionAudioUrl != null && allowHlsRedirect) {
-                    throw CompanionAudioRedirectException(videoId, url, cached.companionAudioUrl)
-                }
-                url
-            } else {
+        val decision = streamCache.resolve(
+            videoId = videoId,
+            preferVideo = preferVideo,
+            allowHlsRedirect = allowHlsRedirect,
+            isCompanionAudio = isCompanionAudio,
+            nowMs = System.currentTimeMillis(),
+            safetyBufferMs = EXPIRY_SAFETY_BUFFER_MS
+        )
+        val resolvedUrl: String = when (decision) {
+            is CacheResolveDecision.Direct -> decision.url
+            is CacheResolveDecision.CompanionAudioUrl -> decision.url
+            is CacheResolveDecision.HlsRedirect -> throw HlsStreamRedirectException(videoId, decision.url)
+            is CacheResolveDecision.CompanionRedirect -> throw CompanionAudioRedirectException(
+                videoId,
+                decision.videoUrl,
+                decision.audioUrl
+            )
+            CacheResolveDecision.ResolveFresh ->
                 resolveFreshUrl(videoId, titleHint, artistHint, preferVideo, allowHlsRedirect)
-            }
-        } else {
-            resolveFreshUrl(videoId, titleHint, artistHint, preferVideo, allowHlsRedirect)
         }
 
         return dataSpec.buildUpon()
@@ -375,15 +329,6 @@ class EchoDataSourceFactory @Inject constructor(
         return stream.streamUrl
     }
 
-    private fun isUrlExpiredOrNearExpiry(url: String, nowMs: Long): Boolean {
-        val expireSec = EXPIRE_PARAM_REGEX.find(url)?.groupValues?.getOrNull(1)?.toLongOrNull() ?: return false
-        val expireMs = expireSec * 1000L
-        return nowMs + EXPIRY_SAFETY_BUFFER_MS >= expireMs
-    }
-
-    private fun cacheKey(videoId: String, preferVideo: Boolean): String =
-        if (preferVideo) "${videoId}_v" else videoId
-
     class HlsStreamRedirectException(
         val videoId: String,
         val hlsUrl: String
@@ -395,20 +340,6 @@ class EchoDataSourceFactory @Inject constructor(
         val audioUrl: String
     ) : IOException("Track $videoId requires merged video + audio playback")
 
-    data class CachedStreamEntry(
-        val urls: List<String>,
-        val resolvedAtMs: Long,
-        val isHls: Boolean,
-        val hasVideo: Boolean = false,
-        val highlightStartMs: Long = 0L,
-        val companionAudioUrl: String? = null
-    )
-
-    private data class FailedUrlEntry(
-        val url: String,
-        val failedAtMs: Long
-    )
-
     companion object {
         const val ECHO_SCHEME = "echo"
         const val ECHO_STREAM_HOST = "stream"
@@ -417,12 +348,9 @@ class EchoDataSourceFactory @Inject constructor(
         private const val PARAM_VIDEO = "video"
         private const val PARAM_AUDIO_ONLY = "ca"
         private const val TAG = "EchoDataSource"
-        private const val URL_TTL_MS = 15L * 60L * 1000L
-        private const val EXPIRY_SAFETY_BUFFER_MS = 90L * 1000L
-        private const val FAILED_URL_TTL_MS = 2L * 60L * 1000L
+        private const val EXPIRY_SAFETY_BUFFER_MS = StreamCacheStore.EXPIRY_SAFETY_BUFFER_MS
         private const val PRELOAD_BYTES = 256L * 1024L
         private const val PRELOAD_MIN_READY_BYTES = 64L * 1024L
-        private val EXPIRE_PARAM_REGEX = Regex("(?:[?&]expire=|/expire/)(\\d{9,12})")
 
         fun trackMediaCacheKey(videoId: String, preferVideo: Boolean): String =
             if (preferVideo) "${videoId}_v" else videoId

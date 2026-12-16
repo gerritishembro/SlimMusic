@@ -62,7 +62,8 @@ data class SlimThemeTokens(
     val pureAmoled: Boolean = false,
     val liquidGlass: Boolean = false,
     val scrollMotionBlur: Boolean = true,
-    val motionEnabled: Boolean = true
+    val motionEnabled: Boolean = true,
+    val glassBlurAllowed: Boolean = true
 )
 
 val LocalSlimTheme = compositionLocalOf { SlimThemeTokens() }
@@ -173,6 +174,7 @@ fun EchoMusicTheme(
         onErrorContainer = TextPrimary
     )
 
+    val glassBlurAllowed = motion.animatorsEnabled && !motion.lowRam && !motion.powerSave
     val slimTokens = SlimThemeTokens(
         ambientColor = ambient,
         ambientGlowIntensity = ambientGlowIntensity,
@@ -181,13 +183,16 @@ fun EchoMusicTheme(
         hapticsEnabled = hapticsEnabled,
         pureAmoled = pureAmoledBlack,
         liquidGlass = liquidGlass,
-        scrollMotionBlur = scrollMotionBlur && motion.animatorsEnabled && !motion.lowRam && !motion.powerSave,
-        motionEnabled = motion.animatorsEnabled
+        scrollMotionBlur = scrollMotionBlur && glassBlurAllowed,
+        motionEnabled = motion.animatorsEnabled,
+        glassBlurAllowed = glassBlurAllowed
     )
+    val glassSheen = rememberGlassSheenState(enabled = liquidGlass && glassBlurAllowed)
 
     CompositionLocalProvider(
         LocalSlimTheme provides slimTokens,
-        LocalContentColor provides TextPrimary
+        LocalContentColor provides TextPrimary,
+        LocalGlassSheen provides glassSheen
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

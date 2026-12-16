@@ -7,7 +7,9 @@ import com.example.echomusic.domain.model.HomeFeed
 import com.example.echomusic.domain.model.Song
 import com.example.echomusic.domain.model.UiState
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -103,12 +105,15 @@ class HomeViewModel @Inject constructor(
     }
 
     private fun loadMoodWithSwr(mood: String?) {
-        val cached = musicRepository.getCachedHomeFeed(mood)
-        if (cached != null) {
-            _rawFeedState.value = UiState.Success(cached.value)
-            refreshFeed(showLoader = false)
-        } else {
-            refreshFeed(showLoader = true)
+        viewModelScope.launch {
+            // Disk JSON decode runs off the main thread so app start stays smooth.
+            val cached = withContext(Dispatchers.IO) { musicRepository.getCachedHomeFeed(mood) }
+            if (cached != null) {
+                _rawFeedState.value = UiState.Success(cached.value)
+                refreshFeed(showLoader = false)
+            } else {
+                refreshFeed(showLoader = true)
+            }
         }
     }
 
@@ -116,7 +121,7 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch {
             val mood = _selectedMood.value.takeIf { it != "All" }
             if (showLoader && _rawFeedState.value !is UiState.Success) {
-                val cached = musicRepository.getCachedHomeFeed(mood)
+                val cached = withContext(Dispatchers.IO) { musicRepository.getCachedHomeFeed(mood) }
                 if (cached != null) {
                     _rawFeedState.value = UiState.Success(cached.value)
                 } else {
