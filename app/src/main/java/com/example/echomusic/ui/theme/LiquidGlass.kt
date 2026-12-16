@@ -224,10 +224,13 @@ fun Modifier.glassBackdropPanel(
                         val offset = originInRoot - bd.positionInRoot
                         layer.renderEffect = effect
                         layer.record(size = IntSize(layerW, layerH)) {
+                            // Opaque base first so the panel never lets sharp content behind it
+                            // (for example the mini player cover) show through the glass.
+                            drawRect(color = GlassBaseColor)
                             translate(left = pad - offset.x, top = pad - offset.y) {
                                 drawLayer(bd.layer)
                             }
-                            drawRect(color = GlassBaseColor.copy(alpha = scrimAlpha))
+                            drawRect(color = GlassBaseColor.copy(alpha = (scrimAlpha * 0.55f).coerceIn(0f, 0.60f)))
                             drawRect(
                                 brush = Brush.verticalGradient(
                                     colors = listOf(
@@ -244,10 +247,10 @@ fun Modifier.glassBackdropPanel(
                             }
                         }
                     } else {
-                        drawRect(color = GlassBaseColor.copy(alpha = 0.88f))
+                        drawRect(color = GlassBaseColor)
                     }
                 } else {
-                    drawRect(color = GlassBaseColor.copy(alpha = 0.92f))
+                    drawRect(color = GlassBaseColor)
                 }
             }
         }

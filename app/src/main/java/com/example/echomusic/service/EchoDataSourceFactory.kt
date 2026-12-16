@@ -117,6 +117,11 @@ class EchoDataSourceFactory @Inject constructor(
             StreamRequestHeaders.registerUrlHeaders(compAudio, resolution.companionAudioHeaders)
         }
         val key = StreamCacheStore.cacheKey(videoId, preferVideo)
+        if (compAudio != null) {
+            // A fresh resolution can point at a different companion audio URL/codec.
+            // Drop old companion audio bytes so they are never stitched onto the new stream.
+            cacheManager.removeTrackCache("${videoId}_ca")
+        }
         val diskKey = trackMediaCacheKey(videoId, preferVideo)
         val previousPrimary = streamCache.put(
             key = key,
@@ -148,6 +153,11 @@ class EchoDataSourceFactory @Inject constructor(
 
     fun getFailedUrls(videoId: String): Set<String> =
         streamCache.failedUrls(videoId, System.currentTimeMillis())
+
+    fun recordFailedUrl(videoId: String, url: String) {
+        if (url.isBlank()) return
+        streamCache.recordFailed(videoId, url, System.currentTimeMillis())
+    }
 
     fun clearTrackCache(videoId: String) {
         cacheManager.removeTrackCache(trackMediaCacheKey(videoId, false))

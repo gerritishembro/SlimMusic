@@ -9,6 +9,8 @@ import android.net.Uri
 import android.net.wifi.WifiManager
 import android.os.Bundle
 import android.os.PowerManager
+import android.os.SystemClock
+import android.util.Log
 import android.util.LruCache
 import androidx.annotation.OptIn
 import androidx.core.net.toUri
@@ -110,6 +112,13 @@ class PlaybackService : MediaSessionService() {
     private val retryAttemptsByMediaId = ConcurrentHashMap<String, Int>()
     private val servicePreloadedHlsUrls = ConcurrentHashMap<String, String>()
 
+    // Audio health watchdog: detects when the player position keeps moving while the audio
+    // sink renders nothing (silent playback) and recovers by restarting the audio pipeline.
+    private val audioSinkStats = AudioSinkStats()
+    private val audioHealthMonitor = AudioHealthMonitor()
+    @Volatile
+    private var watchdogMediaId: String? = null
+
     private fun buildMediaSourceFactory(): MediaSource.Factory {
         val retryPolicy = EchoLoadErrorHandlingPolicy()
         val progressiveFactory = DefaultMediaSourceFactory(dataSourceFactory.createPlaybackDataSourceFactory())
@@ -201,7 +210,7 @@ class PlaybackService : MediaSessionService() {
                     .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParams)
                     .setAudioProcessors(arrayOf(TeeAudioProcessor(audioBufferSink)))
                     .build()
-                return TimingAwareAudioSink(baseSink, sharedPlayerHolder)
+                return TimingAwareAudioSink(baseSink, sharedPlayerHolder, audioSinkStats)
             }
         }
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER)
@@ -215,6 +224,15 @@ class PlaybackService : MediaSessionService() {
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
         sharedPlayerHolder.attach(player)
+
+        // Silent-playback watchdog: runs while playback is active and restarts audio when
+        // the position moves but nothing is rendered.
+        serviceScope.launch {
+            while (isActive) {
+                delay(750L)
+                checkAudioHealth()
+            }
+        }
 
         player.addListener(object : Player.Listener {
             override fun onAudioSessionIdChanged(audioSessionId: Int) {
@@ -231,6 +249,7 @@ class PlaybackService : MediaSessionService() {
                     mediaItem?.mediaId?.let { retryAttemptsByMediaId.remove(it) }
                 }
                 sharedPlayerHolder.clearPlaybackError()
+                audioHealthMonitor.onMediaItemChanged(mediaItem?.mediaId)
                 if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_SEEK) {
                     lastCrossfadedMediaId = null
                 }
@@ -268,35 +287,27 @@ class PlaybackService : MediaSessionService() {
             }
 
             override fun onTracksChanged(tracks: Tracks) {
+                if (tracks.groups.isEmpty()) return
                 val audioGroups = tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
-                if (audioGroups.isNotEmpty() && audioGroups.none { it.isSupported }) {
-                    val currentItem = player.currentMediaItem
-                    val failedId = currentItem?.mediaId
-                    if (!failedId.isNullOrBlank()) {
-                        val song = currentItem.toSong()
-                        val attempt = retryAttemptsByMediaId[failedId] ?: 0
-                        if (attempt < 3 && song.sourceType == SourceType.STREAM) {
-                            retryAttemptsByMediaId[failedId] = attempt + 1
-                            val pos = player.currentPosition.coerceAtLeast(0L)
-                            val nextFallback = dataSourceFactory.advanceFallbackOrInvalidate(failedId, song.isVideo)
-                            if (nextFallback != null) {
-                                val idx = player.currentMediaItemIndex
-                                if (idx in 0 until player.mediaItemCount) {
-                                    recoveringSongId = failedId
-                                    try {
-                                        player.replaceMediaItem(idx, song.toServiceMediaItem())
-                                        if (pos > 1500L) player.seekTo(idx, pos)
-                                        player.prepare()
-                                        player.play()
-                                    } finally {
-                                        recoveringSongId = null
-                                    }
-                                    return
-                                }
-                            }
-                            recoverStreamInService(song, pos)
-                        }
-                        sharedPlayerHolder.notifyUnsupportedAudioTrack(failedId)
+                if (audioGroups.any { it.isSupported }) return
+                val currentItem = player.currentMediaItem ?: return
+                val failedId = currentItem.mediaId
+                if (failedId.isBlank()) return
+                val song = currentItem.toSong()
+                if (audioGroups.isNotEmpty()) {
+                    // The stream has an audio track, but this phone cannot decode it.
+                    handleMissingAudioTrack(song, failedId, hadAudioTrackGroup = true)
+                } else {
+                    // A video-only stream reports only video tracks. Some sources add the audio
+                    // group a moment after the first track update, so confirm before switching.
+                    serviceScope.launch {
+                        delay(1_200L)
+                        if (player.currentMediaItem?.mediaId != failedId) return@launch
+                        val liveGroups = player.currentTracks.groups
+                        if (liveGroups.isEmpty()) return@launch
+                        val liveAudio = liveGroups.filter { it.type == C.TRACK_TYPE_AUDIO }
+                        if (liveAudio.any { it.isSupported }) return@launch
+                        handleMissingAudioTrack(song, failedId, hadAudioTrackGroup = liveAudio.isNotEmpty())
                     }
                 }
             }
@@ -615,6 +626,124 @@ class PlaybackService : MediaSessionService() {
             }
             player.play()
         }
+    }
+
+    /**
+     * Switches to a stream that has a working audio track. Used when the current stream has
+     * no supported audio track (for example video-only, or a broken companion audio URL).
+     */
+    private fun handleMissingAudioTrack(song: Song, failedId: String, hadAudioTrackGroup: Boolean) {
+        if (player.currentMediaItem?.mediaId != failedId) return
+        if (song.sourceType != SourceType.STREAM || song.downloaded) return
+        val attempt = retryAttemptsByMediaId[failedId] ?: 0
+        if (attempt >= 3) {
+            Log.w(TAG, "No playable audio track for $failedId after $attempt retries")
+            sharedPlayerHolder.notifyUnsupportedAudioTrack(failedId)
+            return
+        }
+        retryAttemptsByMediaId[failedId] = attempt + 1
+        val pos = player.currentPosition.coerceAtLeast(0L)
+        Log.w(TAG, "No supported audio track for $failedId (audioGroup=$hadAudioTrackGroup attempt=$attempt pos=$pos); picking another stream")
+        val nextFallback = dataSourceFactory.advanceFallbackOrInvalidate(failedId, song.isVideo)
+        if (nextFallback != null) {
+            val idx = player.currentMediaItemIndex
+            if (idx in 0 until player.mediaItemCount) {
+                recoveringSongId = failedId
+                try {
+                    player.replaceMediaItem(idx, song.toServiceMediaItem())
+                    if (pos > 1500L) player.seekTo(idx, pos)
+                    if (activeCrossfadeAnimJob?.isActive != true) player.volume = 1f
+                    player.prepare()
+                    player.play()
+                } finally {
+                    recoveringSongId = null
+                }
+                return
+            }
+        }
+        servicePreloadedHlsUrls.remove(failedId)
+        recoverStreamInService(song, pos)
+    }
+
+    private fun checkAudioHealth() {
+        if (!::player.isInitialized) return
+        val mediaId = player.currentMediaItem?.mediaId
+        if (mediaId != watchdogMediaId) {
+            watchdogMediaId = mediaId
+            audioHealthMonitor.onMediaItemChanged(mediaId)
+        }
+        val snapshot = AudioHealthSnapshot(
+            wallMs = SystemClock.elapsedRealtime(),
+            positionMs = player.currentPosition.coerceAtLeast(0L),
+            sinkPositionMs = audioSinkStats.sinkPositionMs,
+            buffersRendered = audioSinkStats.buffersHandled,
+            volume = player.volume,
+            crossfading = activeCrossfadeAnimJob?.isActive == true,
+            playing = player.isPlaying,
+            ready = player.playbackState == Player.STATE_READY
+        )
+        when (val action = audioHealthMonitor.sample(snapshot)) {
+            AudioHealthAction.Healthy -> Unit
+            AudioHealthAction.RestoreVolume -> {
+                Log.w(TAG, "Volume was ${player.volume} while playing; restoring full volume")
+                activeCrossfadeAnimJob?.cancel()
+                activeCrossfadeAnimJob = null
+                fadeOutPlayer?.run {
+                    runCatching { pause() }
+                    runCatching { clearMediaItems() }
+                }
+                player.volume = 1f
+            }
+            is AudioHealthAction.RestartAudio -> {
+                Log.w(TAG, "Audio sink silent while position advanced to ${action.positionMs}ms for $mediaId; restarting audio pipeline")
+                restartAudioPipeline(action.positionMs)
+            }
+            is AudioHealthAction.RefetchStream -> {
+                Log.w(TAG, "Audio still silent at ${action.positionMs}ms for $mediaId; fetching a fresh stream")
+                refetchStreamForSilentPlayback(action.positionMs)
+            }
+        }
+    }
+
+    /**
+     * Rebuilds the audio output at the current position: stops the player (which releases the
+     * decoders and the AudioTrack), seeks back to where the user was and starts again. This also
+     * drops any stale audio focus state and clears a half-finished crossfade.
+     */
+    private fun restartAudioPipeline(positionMs: Long) {
+        if (!::player.isInitialized) return
+        val idx = player.currentMediaItemIndex
+        if (idx !in 0 until player.mediaItemCount) return
+        cancelActiveCrossfade()
+        player.volume = 1f
+        runCatching {
+            player.pause()
+            player.stop()
+            player.seekTo(idx, positionMs.coerceAtLeast(0L))
+            player.prepare()
+            player.play()
+        }.onFailure { Log.w(TAG, "Audio pipeline restart failed", it) }
+    }
+
+    /** Marks the current stream URLs as failed and resolves a new stream at the same position. */
+    private fun refetchStreamForSilentPlayback(positionMs: Long) {
+        if (!::player.isInitialized) return
+        val item = player.currentMediaItem ?: return
+        val song = item.toSong()
+        if (song.sourceType != SourceType.STREAM || song.downloaded) return
+        cancelActiveCrossfade()
+        player.volume = 1f
+        runCatching { player.pause() }
+        val currentUri = item.localConfiguration?.uri?.toString().orEmpty()
+        if (currentUri.startsWith("http", ignoreCase = true)) {
+            dataSourceFactory.recordFailedUrl(song.id, currentUri)
+        }
+        item.mediaMetadata.extras?.getString(EXTRA_COMPANION_AUDIO_URL)
+            ?.takeIf { it.isNotBlank() }
+            ?.let { companion -> dataSourceFactory.recordFailedUrl(song.id, companion) }
+        dataSourceFactory.invalidateResolvedUrl(song.id)
+        watchdogMediaId = null
+        recoverStreamInService(song, positionMs.coerceAtLeast(0L))
     }
 
     private fun recoverStreamInService(
@@ -1137,7 +1266,8 @@ class PlaybackService : MediaSessionService() {
 
     private class TimingAwareAudioSink(
         delegate: AudioSink,
-        private val sharedPlayerHolder: SharedPlayerHolder
+        private val sharedPlayerHolder: SharedPlayerHolder,
+        private val stats: AudioSinkStats
     ) : ForwardingAudioSink(delegate) {
 
         override fun handleBuffer(
@@ -1146,9 +1276,11 @@ class PlaybackService : MediaSessionService() {
             encodedAccessUnitCount: Int
         ): Boolean {
             sharedPlayerHolder.beginAudioBuffer(presentationTimeUs)
+            stats.buffersHandled += 1L
             val consumed = super.handleBuffer(buffer, presentationTimeUs, encodedAccessUnitCount)
             val posUs = super.getCurrentPositionUs(false)
-            if (posUs != C.TIME_END_OF_SOURCE) {
+            if (posUs >= 0L && posUs != C.TIME_END_OF_SOURCE) {
+                stats.sinkPositionUs = posUs
                 sharedPlayerHolder.updateAudioClock(posUs, playbackParameters.speed)
             }
             return consumed
@@ -1156,7 +1288,8 @@ class PlaybackService : MediaSessionService() {
 
         override fun getCurrentPositionUs(sourceEnded: Boolean): Long {
             val posUs = super.getCurrentPositionUs(sourceEnded)
-            if (posUs != C.TIME_END_OF_SOURCE) {
+            if (posUs >= 0L && posUs != C.TIME_END_OF_SOURCE) {
+                stats.sinkPositionUs = posUs
                 sharedPlayerHolder.updateAudioClock(posUs, playbackParameters.speed)
             }
             return posUs
@@ -1179,6 +1312,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     companion object {
+        private const val TAG = "SlimPlayback"
         const val EXTRA_AUDIO_SESSION_ID = "extra_audio_session_id"
         const val EXTRA_COMPANION_AUDIO_URL = "echo_companion_audio_url"
     }

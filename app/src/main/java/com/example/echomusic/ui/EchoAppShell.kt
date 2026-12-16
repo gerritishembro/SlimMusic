@@ -812,7 +812,10 @@ private fun SlimMusicShell(
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             AnimatedVisibility(
-                                visible = currentSong != null && !isOnDiscover,
+                                // Hide the mini player while the now-playing sheet is open: both use the
+                                // same shared artwork key, and keeping both visible draws the cover again
+                                // at the bottom of the screen.
+                                visible = currentSong != null && !isOnDiscover && !isPlayerExpanded,
                                 enter = slideInVertically(CadenceMotion.sheetEnter()) { it } +
                                     fadeIn(CadenceMotion.emphasized(200)),
                                 exit = slideOutVertically(CadenceMotion.sheetExit()) { it } +

@@ -604,50 +604,55 @@ fun FullPlayerSheet(
 
                             else -> {
                                 val coverFraction = if (isLandscapeSplit) 1f else 0.94f
-                                Box(
-                                    modifier = Modifier
-                                        .then(
-                                            if (isLandscapeSplit) Modifier.fillMaxSize(0.92f)
-                                            else Modifier.fillMaxWidth(coverFraction)
-                                        )
-                                        .aspectRatio(1f, matchHeightConstraintsFirst = isLandscapeSplit)
-                                        .then(sharedArtModifier)
-                                        .pointerInput(song.id) {
-                                            detectHorizontalDragGestures(
-                                                onDragStart = { swipeDragTotal = 0f },
-                                                onHorizontalDrag = { _, dragAmount -> swipeDragTotal += dragAmount },
-                                                onDragEnd = {
-                                                    if (swipeDragTotal < -95f) {
-                                                        haptics.tap()
-                                                        onSkipNext()
-                                                    } else if (swipeDragTotal > 95f) {
-                                                        haptics.tap()
-                                                        onSkipPrevious()
-                                                    }
-                                                    swipeDragTotal = 0f
-                                                }
-                                            )
-                                        },
+                                // Size the cover from the space that is really left above the controls,
+                                // so it stays centered on tall phones with gesture navigation and
+                                // never overflows toward the bottom of the screen.
+                                BoxWithConstraints(
+                                    modifier = Modifier.fillMaxSize(),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    ArtworkImage(
-                                        artworkUrl = song.artworkUrl,
-                                        contentDescription = "${song.title} album art",
-                                        shape = RoundedCornerShape(28.dp),
-                                        highRes = true,
+                                    val coverSide = minOf(maxWidth * coverFraction, maxHeight)
+                                    Box(
                                         modifier = Modifier
-                                            .fillMaxSize()
-                                            .graphicsLayer {
-                                                scaleX = artworkScale
-                                                scaleY = artworkScale
-                                            }
-                                            .shadow(
-                                                elevation = 24.dp,
-                                                shape = RoundedCornerShape(28.dp),
-                                                ambientColor = slimTheme.ambientColor.copy(alpha = 0.35f),
-                                                spotColor = slimTheme.ambientColor.copy(alpha = 0.35f)
-                                            )
-                                    )
+                                            .size(coverSide)
+                                            .then(sharedArtModifier)
+                                            .pointerInput(song.id) {
+                                                detectHorizontalDragGestures(
+                                                    onDragStart = { swipeDragTotal = 0f },
+                                                    onHorizontalDrag = { _, dragAmount -> swipeDragTotal += dragAmount },
+                                                    onDragEnd = {
+                                                        if (swipeDragTotal < -95f) {
+                                                            haptics.tap()
+                                                            onSkipNext()
+                                                        } else if (swipeDragTotal > 95f) {
+                                                            haptics.tap()
+                                                            onSkipPrevious()
+                                                        }
+                                                        swipeDragTotal = 0f
+                                                    }
+                                                )
+                                            },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        ArtworkImage(
+                                            artworkUrl = song.artworkUrl,
+                                            contentDescription = "${song.title} album art",
+                                            shape = RoundedCornerShape(28.dp),
+                                            highRes = true,
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .graphicsLayer {
+                                                    scaleX = artworkScale
+                                                    scaleY = artworkScale
+                                                }
+                                                .shadow(
+                                                    elevation = 24.dp,
+                                                    shape = RoundedCornerShape(28.dp),
+                                                    ambientColor = slimTheme.ambientColor.copy(alpha = 0.35f),
+                                                    spotColor = slimTheme.ambientColor.copy(alpha = 0.35f)
+                                                )
+                                        )
+                                    }
                                 }
                             }
                         }
