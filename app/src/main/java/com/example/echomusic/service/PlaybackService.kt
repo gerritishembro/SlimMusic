@@ -230,7 +230,9 @@ class PlaybackService : MediaSessionService() {
         serviceScope.launch {
             while (isActive) {
                 delay(750L)
-                checkAudioHealth()
+                // The watchdog is recovery code: it must never take playback down with it.
+                runCatching { checkAudioHealth() }
+                    .onFailure { Log.e(TAG, "Audio watchdog check failed", it) }
             }
         }
 
@@ -302,12 +304,14 @@ class PlaybackService : MediaSessionService() {
                     // group a moment after the first track update, so confirm before switching.
                     serviceScope.launch {
                         delay(1_200L)
-                        if (player.currentMediaItem?.mediaId != failedId) return@launch
-                        val liveGroups = player.currentTracks.groups
-                        if (liveGroups.isEmpty()) return@launch
-                        val liveAudio = liveGroups.filter { it.type == C.TRACK_TYPE_AUDIO }
-                        if (liveAudio.any { it.isSupported }) return@launch
-                        handleMissingAudioTrack(song, failedId, hadAudioTrackGroup = liveAudio.isNotEmpty())
+                        runCatching {
+                            if (player.currentMediaItem?.mediaId != failedId) return@launch
+                            val liveGroups = player.currentTracks.groups
+                            if (liveGroups.isEmpty()) return@launch
+                            val liveAudio = liveGroups.filter { it.type == C.TRACK_TYPE_AUDIO }
+                            if (liveAudio.any { it.isSupported }) return@launch
+                            handleMissingAudioTrack(song, failedId, hadAudioTrackGroup = liveAudio.isNotEmpty())
+                        }.onFailure { Log.e(TAG, "Audio track check failed for $failedId", it) }
                     }
                 }
             }
@@ -714,7 +718,7 @@ class PlaybackService : MediaSessionService() {
         if (!::player.isInitialized) return
         val idx = player.currentMediaItemIndex
         if (idx !in 0 until player.mediaItemCount) return
-        cancelActiveCrossfade()
+        runCatching { cancelActiveCrossfade() }
         player.volume = 1f
         runCatching {
             player.pause()
@@ -1022,8 +1026,8 @@ class PlaybackService : MediaSessionService() {
             player.volume = 1f
         }
         fadeOutPlayer?.run {
-            pause()
-            clearMediaItems()
+            runCatching { pause() }
+            runCatching { clearMediaItems() }
         }
     }
 

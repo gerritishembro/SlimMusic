@@ -139,6 +139,7 @@ import com.example.echomusic.ui.components.MiniPlayer
 import com.example.echomusic.ui.components.PointerFocusHolder
 import com.example.echomusic.ui.components.QueueSheet
 import com.example.echomusic.ui.components.SlimMusicWordmark
+import com.example.echomusic.ui.components.UpdateDialog
 import com.example.echomusic.ui.components.classifySongMood
 import com.example.echomusic.ui.components.rememberAppHaptics
 import com.example.echomusic.ui.components.tactileClickable
@@ -170,6 +171,8 @@ import com.example.echomusic.ui.theme.glassRimOverlay
 import com.example.echomusic.ui.theme.rememberGlassBackdropState
 import com.example.echomusic.ui.viewmodel.MainViewModel
 import com.example.echomusic.ui.viewmodel.PlayerViewModel
+import com.example.echomusic.update.UpdateInfo
+import com.example.echomusic.update.UpdateManager
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
@@ -326,6 +329,15 @@ private fun SlimMusicShell(
     var showBenDanceMode by rememberSaveable { mutableStateOf(false) }
     var addToPlaylistTarget by remember { mutableStateOf<Song?>(null) }
     var askedNotificationPermission by rememberSaveable { mutableStateOf(false) }
+
+    val updateManager = remember(context) { UpdateManager(context) }
+    var availableUpdate by remember { mutableStateOf<UpdateInfo?>(null) }
+
+    // Check the latest GitHub release once on app open and offer the update when it is newer.
+    LaunchedEffect(Unit) {
+        val update = updateManager.checkForUpdate()
+        if (update != null) availableUpdate = update
+    }
 
     val notificationLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -1244,6 +1256,14 @@ private fun SlimMusicShell(
                         )
                     }
                 }
+            }
+
+            availableUpdate?.let { update ->
+                UpdateDialog(
+                    update = update,
+                    updateManager = updateManager,
+                    onDismiss = { availableUpdate = null }
+                )
             }
 
             addToPlaylistTarget?.let { target ->
